@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Админ-панель — MEKEN</title>
+  <link rel="stylesheet" href="/assets/meken.css">
+</head>
+<body>
+  <header>
+    <div class="wrap brandline">
+      <a class="brand" href="/index.html">MEKEN<small>ADMIN PANEL · KAZAKHSTAN</small></a>
+      <div class="head-actions" id="headerAuthControls"></div>
+    </div>
+    <nav class="wrap nav">
+      <a href="/index.html">Главная</a>
+      <a href="/account.html">Личный кабинет</a>
+      <a href="/admin" class="active">Админ-панель</a>
+    </nav>
+  </header>
+
+  <main class="wrap" style="padding:28px 0 48px">
+    <div class="eyebrow">Администрирование</div>
+    <h1 style="font:28px var(--serif);font-weight:400;margin:4px 0 18px">Панель управления MEKEN</h1>
+
+    <section class="grid-3">
+      <div class="panel"><div class="sub">Пользователей</div><div id="sUsers" style="font:26px var(--serif);margin-top:4px">—</div></div>
+      <div class="panel"><div class="sub">Объектов</div><div id="sProps" style="font:26px var(--serif);margin-top:4px">—</div></div>
+      <div class="panel"><div class="sub">Заявок</div><div id="sApps" style="font:26px var(--serif);margin-top:4px">—</div></div>
+    </section>
+
+    <section class="panel">
+      <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Добавить объект недвижимости</h2>
+      <form onsubmit="addProperty(event)">
+        <div class="grid-3">
+          <div class="field"><label>Название</label><input name="title" required></div>
+          <div class="field"><label>Цена (₸)</label><input name="price" type="number" required></div>
+          <div class="field"><label>Город</label><input name="city" value="Алматы" required></div>
+          <div class="field"><label>Адрес</label><input name="address" required></div>
+          <div class="field"><label>Тип</label><input name="property_type" value="Квартира" required></div>
+          <div class="field"><label>Сделка</label><select name="deal_type"><option value="buy">Покупка</option><option value="rent">Аренда</option><option value="daily">Посуточно</option></select></div>
+          <div class="field"><label>Комнат</label><input name="rooms" type="number" value="2" required></div>
+          <div class="field"><label>Площадь (м²)</label><input name="area" type="number" step="0.1" value="70" required></div>
+          <div class="field"><label>Статус</label><select name="status"><option value="PUBLISHED">PUBLISHED</option><option value="DRAFT">DRAFT</option><option value="SOLD">SOLD</option></select></div>
+        </div>
+        <div class="grid-2" style="margin-top:10px">
+          <div class="field"><label>Ссылки на фото (через запятую)</label><input name="image_urls" placeholder="https://..."></div>
+          <div class="field"><label>Загрузка фото</label><input type="file" name="images" multiple accept="image/*"></div>
+        </div>
+        <div class="field" style="margin-top:10px"><label>Описание</label><textarea name="description" rows="2" required></textarea></div>
+        <button type="submit" class="primary" style="margin-top:12px">Добавить объект</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <h2 style="font:20px var(--serif);font-weight:400;margin:0">Недвижимость</h2>
+        <input id="qProp" placeholder="Поиск..." oninput="loadProps()" style="padding:7px 10px;background:#0e0d0d;border:1px solid #514a48;color:#fff">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Название</th><th>Адрес</th><th>Цена</th><th>Статус</th><th>Удалить</th></tr></thead>
+          <tbody id="tProps"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <h2 style="font:20px var(--serif);font-weight:400;margin:0">Пользователи</h2>
+        <div style="display:flex;gap:8px">
+          <input id="qUser" placeholder="Поиск..." oninput="loadUsers()" style="padding:7px 10px;background:#0e0d0d;border:1px solid #514a48;color:#fff">
+          <select id="rUser" onchange="loadUsers()" style="padding:7px 10px;background:#0e0d0d;border:1px solid #514a48;color:#fff"><option value="">Все роли</option><option value="USER">USER</option><option value="ADMIN">ADMIN</option></select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Имя</th><th>Email</th><th>Телефон</th><th>Роль</th><th>Статус</th></tr></thead>
+          <tbody id="tUsers"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <h2 style="font:20px var(--serif);font-weight:400;margin:0">Заявки</h2>
+        <select id="sAppFilter" onchange="loadApps()" style="padding:7px 10px;background:#0e0d0d;border:1px solid #514a48;color:#fff"><option value="">Все статусы</option><option value="NEW">NEW</option><option value="IN_REVIEW">IN_REVIEW</option><option value="APPROVED">APPROVED</option><option value="REJECTED">REJECTED</option></select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Клиент</th><th>Телефон</th><th>Объект</th><th>Сообщение</th><th>Статус</th><th>Удалить</th></tr></thead>
+          <tbody id="tApps"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="/assets/meken.js"></script>
+  <script>
+    async function refreshAll() {
+      const { stats } = await Meken.api('/api/admin/stats');
+      document.getElementById('sUsers').textContent = stats.usersCount;
+      document.getElementById('sProps').textContent = stats.propertiesCount;
+      document.getElementById('sApps').textContent = stats.applicationsCount;
+      await Promise.all([loadProps(), loadUsers(), loadApps()]);
+    }
+
+    async function addProperty(e) {
+      e.preventDefault();
+      const res = await Meken.api('/api/admin/properties', { method: 'POST', body: new FormData(e.target) });
+      toast(res.message);
+      e.target.reset();
+      refreshAll();
+    }
+
+    async function loadProps() {
+      const q = encodeURIComponent(document.getElementById('qProp').value || '');
+      const { properties } = await Meken.api(`/api/admin/properties?search=${q}`);
+      document.getElementById('tProps').innerHTML = properties.map((p) => `
+        <tr>
+          <td>${p.id}</td><td>${esc(p.title)}</td><td>${esc(p.city)} · ${esc(p.address)}</td><td>${Number(p.price).toLocaleString('ru-RU')} ₸</td>
+          <td><select onchange="patchProp(${p.id}, this.value)" style="background:#0e0d0d;color:#fff;border:1px solid #514a48">${['PUBLISHED','DRAFT','RESERVED','SOLD'].map((s) => `<option ${p.status===s?'selected':''}>${s}</option>`).join('')}</select></td>
+          <td><button type="button" class="outline" onclick="delProp(${p.id})">Удалить</button></td>
+        </tr>`).join('');
+    }
+    async function patchProp(id, status) { const r = await Meken.api(`/api/admin/properties/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); toast(r.message); }
+    async function delProp(id) { await Meken.api(`/api/admin/properties/${id}`, { method: 'DELETE' }); toast('Удалено'); refreshAll(); }
+
+    async function loadUsers() {
+      const q = encodeURIComponent(document.getElementById('qUser').value || '');
+      const r = encodeURIComponent(document.getElementById('rUser').value || '');
+      const { users } = await Meken.api(`/api/admin/users?search=${q}&role=${r}`);
+      document.getElementById('tUsers').innerHTML = users.map((u) => `
+        <tr>
+          <td>${u.id}</td><td>${esc(u.first_name)} ${esc(u.last_name)}</td><td>${esc(u.email)}</td><td>${esc(u.phone)}</td>
+          <td><select onchange="patchUser(${u.id}, {role:this.value})" style="background:#0e0d0d;color:#fff;border:1px solid #514a48"><option ${u.role==='USER'?'selected':''}>USER</option><option ${u.role==='ADMIN'?'selected':''}>ADMIN</option></select></td>
+          <td><select onchange="patchUser(${u.id}, {status:this.value})" style="background:#0e0d0d;color:#fff;border:1px solid #514a48"><option ${u.status==='ACTIVE'?'selected':''}>ACTIVE</option><option ${u.status==='BLOCKED'?'selected':''}>BLOCKED</option></select></td>
+        </tr>`).join('');
+    }
+    async function patchUser(id, body) {
+      try { const r = await Meken.api(`/api/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }); toast(r.message); }
+      catch (e) { toast(e.message); loadUsers(); }
+    }
+
+    async function loadApps() {
+      const s = encodeURIComponent(document.getElementById('sAppFilter').value || '');
+      const { applications } = await Meken.api(`/api/admin/applications?status=${s}`);
+      document.getElementById('tApps').innerHTML = applications.map((a) => `
+        <tr>
+          <td>${a.id}</td><td>${esc(a.name)}</td><td>${esc(a.phone)}</td><td>${esc(a.property_title || 'Запрос')}</td><td>${esc(a.message || '—')}</td>
+          <td><select onchange="patchApp(${a.id}, this.value)" style="background:#0e0d0d;color:#fff;border:1px solid #514a48">${['NEW','IN_REVIEW','APPROVED','REJECTED'].map((st) => `<option ${a.status===st?'selected':''}>${st}</option>`).join('')}</select></td>
+          <td><button type="button" class="outline" onclick="delApp(${a.id})">Удалить</button></td>
+        </tr>`).join('');
+    }
+    async function patchApp(id, status) { const r = await Meken.api(`/api/admin/applications/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }); toast(r.message); }
+    async function delApp(id) { await Meken.api(`/api/admin/applications/${id}`, { method: 'DELETE' }); toast('Удалено'); refreshAll(); }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await Meken.init();
+      if (!Meken.user || Meken.user.role !== 'ADMIN') return (location.href = '/account.html?denied=1');
+      refreshAll();
+    });
+  </script>
+</body>
+</html>
