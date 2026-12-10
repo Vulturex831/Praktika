@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Подробная информация об объекте недвижимости MEKEN">
+<title>Объект недвижимости — MEKEN</title>
+<link rel="stylesheet" href="/assets/meken.css">
+</head>
+<body>
+<header><div class="wrap brandline"><a class="brand" href="index.html" style="color:inherit;text-decoration:none">MEKEN<small>REAL ESTATE · KAZAKHSTAN</small></a><div id="headerAuthControls" class="header-auth-controls"></div></div><nav class="wrap nav" aria-label="Основная навигация"><a href="index.html">Главная</a><a href="catalog.html?deal=buy">Купить</a><a href="catalog.html?deal=rent">Арендовать</a><a href="districts.html">Районы</a><a href="about.html">О проекте</a><a href="contacts.html">Контакты</a></nav></header>
+<main><div class="wrap">
+<div class="property-back"><a href="javascript:history.back()">← Назад к каталогу</a></div>
+<section class="property-detail" id="propertyContent"><p class="sub">Загрузка информации об объекте...</p></section>
+</div></main>
+<footer class="footer"><div class="wrap footer-row"><div><div class="brand">MEKEN</div><div>Недвижимость с характером · Казахстан</div></div><div>© MEKEN · 2026</div></div></footer>
+<div class="toast" id="toast"></div>
+<script src="/assets/meken.js"></script>
+<script>
+const propertyId = Number(new URLSearchParams(location.search).get('id'));
+const content = document.getElementById('propertyContent');
+const safeText = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = (v) => Number(v).toLocaleString('ru-RU') + ' ₸';
+let currentProperty = null;
+function requestType(type) {
+  document.getElementById('requestType').value = type;
+  const labels = {question:'Сообщение по объекту',buy:'Заявка на покупку',rent:'Заявка на аренду',daily:'Заявка на бронирование'};
+  document.getElementById('requestHeading').textContent = labels[type] || labels.question;
+  document.getElementById('requestMessage').value = type === 'question' ? '' : (type === 'buy' ? 'Хочу приобрести этот объект. Прошу связаться со мной.' : type === 'rent' ? 'Хочу арендовать этот объект. Прошу связаться со мной.' : 'Хочу забронировать этот объект. Прошу связаться со мной.');
+  document.getElementById('requestPanel').scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function sendRequest(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = Object.fromEntries(new FormData(form).entries());
+  data.property_id = currentProperty.id;
+  try {
+    const result = await Meken.api('/api/applications', {method:'POST',body:JSON.stringify(data)});
+    toast(result.message || 'Заявка отправлена');
+    form.reset();
+    document.getElementById('requestType').value = 'question';
+    document.getElementById('requestHeading').textContent = 'Сообщение по объекту';
+  } catch (error) { toast(error.message); }
+}
+async function loadProperty() {
+  if (!Number.isInteger(propertyId) || propertyId < 1) { content.innerHTML='<p class="sub">Объект не найден.</p>'; return; }
+  try {
+    const result = await Meken.api(`/api/properties/${propertyId}`);
+    const p = currentProperty = result.property;
+    const images = Array.isArray(p.images) && p.images.length ? p.images : ['https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85'];
+    const dealNames = {buy:'Продажа',rent:'Долгосрочная аренда',daily:'Посуточная аренда'};
+    const unit = p.deal_type === 'buy' ? '' : p.deal_type === 'daily' ? ' / сутки' : ' / месяц';
+    const action = p.deal_type === 'buy' ? 'Оставить заявку на покупку' : p.deal_type === 'daily' ? 'Забронировать' : 'Оставить заявку на аренду';
+    content.innerHTML = `
+      <div class="eyebrow">${dealNames[p.deal_type] || 'Недвижимость'} · Алматы</div>
+      <h1 class="property-title">${safeText(p.title)}</h1>
+      <div class="property-address">⌖ ${safeText(p.city)} · ${safeText(p.address)}</div>
+      <div class="property-gallery">${images.slice(0,4).map((src,i)=>`<div class="property-photo ${i===0?'main-photo':''}"><img src="${safeText(src)}" alt="${safeText(p.title)} — фото ${i+1}"></div>`).join('')}</div>
+      <div class="property-columns">
+        <section class="property-info">
+          <div class="property-price">${money(p.price)}<small>${unit}</small></div>
+          <div class="property-facts"><span>${safeText(p.rooms)} комнаты</span><span>${safeText(p.area)} м²</span><span>${safeText(p.property_type)}</span><span>${dealNames[p.deal_type] || ''}</span></div>
+          <h2>Об объекте</h2><p class="property-description">${safeText(p.description)}</p>
+          <h2>Расположение</h2><p class="property-description">${safeText(p.address)}, ${safeText(p.city)}, Казахстан.</p>
+          <div class="property-actions"><button class="primary" type="button" onclick="requestType('${p.deal_type}')">${action}</button><button class="outline" type="button" onclick="requestType('question')">Написать по объекту</button></div>
+        </section>
+        <aside class="contact property-contact" id="requestPanel">
+          <div class="contact-badge">MEKEN · Прямой запрос</div>
+          <h3 id="requestHeading">Сообщение по объекту</h3>
+          <p>Оставьте контакты и сообщение. Заявка поступит в систему MEKEN.</p>
+          <form onsubmit="sendRequest(event)">
+            <input type="hidden" name="request_type" id="requestType" value="question">
+            <div class="contact-grid">
+              <div class="full"><label for="requestName">Имя</label><input id="requestName" name="name" required minlength="2" placeholder="Как к вам обращаться"></div>
+              <div class="full"><label for="requestPhone">Телефон</label><input id="requestPhone" name="phone" type="tel" required minlength="7" placeholder="+7 700 000 00 00"></div>
+              <div class="full"><label for="requestEmail">Email</label><input id="requestEmail" name="email" type="email" placeholder="name@example.com"></div>
+              <div class="full"><label for="requestTime">Удобное время</label><select id="requestTime" name="preferred_time"><option value="">Не имеет значения</option><option>Утром</option><option>Днём</option><option>Вечером</option></select></div>
+              <div class="full"><label for="requestMessage">Сообщение</label><textarea id="requestMessage" name="message" rows="4" placeholder="Напишите ваш вопрос или пожелания"></textarea></div>
+            </div>
+            <button class="primary" type="submit">Отправить запрос</button>
+          </form>
+        </aside>
+      </div>`;
+  } catch (error) {
+    content.innerHTML = `<div class="property-error"><h1>Не удалось открыть объект</h1><p>${safeText(error.message)}</p><a class="viewall" href="catalog.html">Вернуться в каталог →</a></div>`;
+  }
+}
+document.addEventListener('DOMContentLoaded', async () => { await Meken.init(); loadProperty(); });
+</script>
+</body></html>

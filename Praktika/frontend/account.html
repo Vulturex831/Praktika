@@ -146,3 +146,59 @@
   </script>
 </body>
 </html>
+<link rel="stylesheet" href="/assets/meken.css">
+  <style>
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid #3f3a39;
+      padding: 22px;
+      margin-top: 18px;
+    }
+    .grid-2 > .panel { margin-top: 0; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 11px; color: #c9c2bc; letter-spacing: .3px; }
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      background: #0e0d0d;
+      border: 1px solid #514a48;
+      color: var(--text);
+      font: 13px var(--sans);
+    }
+    .field input:focus { outline: none; border-color: var(--gold); }
+    .field input:disabled { opacity: .65; cursor: not-allowed; }
+    .badge {
+      display: inline-block;
+      padding: 5px 10px;
+      border: 1px solid #5b5248;
+      background: #1d1a18;
+      color: #e8d8bb;
+      font-size: 10px;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+    }
+    .badge.ok { border-color: #4d7a55; background: rgba(77, 122, 85, 0.16); color: #9fd8a9; }
+    .badge.warn { border-color: #9e7d43; background: rgba(197, 163, 106, 0.14); color: #e8cf9d; }
+    .badge.bad { border-color: #8c4848; background: rgba(140, 72, 72, 0.16); color: #e5a3a3; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td {
+      padding: 11px 10px;
+      border-bottom: 1px solid #332f30;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+    }
+    tbody tr:hover { background: rgba(197, 163, 106, 0.04); }
+    @media (max-width: 780px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>

@@ -53,7 +53,6 @@ const upload = multer({
     cb(null, true);
   }
 });
-
 function setAuthCookie(res, user) {
   const token = jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d'
@@ -108,7 +107,6 @@ function validate(req, res, next) {
   if (!errors.isEmpty()) return res.status(400).json({ error: errors.array()[0].msg });
   next();
 }
-
 app.get(['/admin', '/admin.html'], async (req, res) => {
   const user = await getUserFromReq(req);
 
@@ -121,7 +119,6 @@ app.get(['/admin', '/admin.html'], async (req, res) => {
 
 app.use('/uploads', express.static(uploadDir));
 app.use(express.static(frontendDir));
-
 app.post(
   '/api/auth/register',
   authLimiter,
@@ -234,7 +231,6 @@ app.post('/api/auth/reset-password', authLimiter, async (req, res) => {
   );
   res.json({ message: 'Пароль обновлён' });
 });
-
 app.patch('/api/users/profile', requireAuth, async (req, res) => {
   const { first_name, last_name, phone } = req.body;
   const { rows } = await pool.query(
@@ -261,6 +257,21 @@ app.post('/api/users/change-password', requireAuth, async (req, res) => {
   const hash = await bcrypt.hash(new_password, 12);
   await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, req.user.id]);
   res.json({ message: 'Пароль изменён' });
+});
+app.get('/api/properties/:id', attachUser, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: 'Некорректный номер объекта' });
+  const { rows } = await pool.query(
+    `SELECT * FROM properties WHERE id = $1 AND status = 'PUBLISHED'`,
+    [id]
+  );
+  if (!rows.length) return res.status(404).json({ error: 'Объект не найден или уже недоступен' });
+  let favorite = false;
+  if (req.user) {
+    const result = await pool.query('SELECT 1 FROM favorites WHERE user_id = $1 AND property_id = $2', [req.user.id, id]);
+    favorite = result.rowCount > 0;
+  }
+  res.json({ property: rows[0], favorite });
 });
 
 app.get('/api/properties', attachUser, async (req, res) => {
@@ -318,7 +329,7 @@ app.post(
   ],
   validate,
   async (req, res) => {
-    const { property_id, name, phone, email, preferred_time, message } = req.body;
+    const { property_id, name, phone, email, preferred_time, message, request_type } = req.body;
     const { rows } = await pool.query(
       `INSERT INTO applications (user_id, property_id, name, phone, email, preferred_time, message, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'NEW') RETURNING *`,
@@ -329,7 +340,7 @@ app.post(
         phone.trim(),
         email?.trim() || req.user?.email || null,
         preferred_time || null,
-        message?.trim() || ''
+        `${request_type ? `[${String(request_type).slice(0, 30)}] ` : ''}${message?.trim() || ''}`
       ]
     );
     res.status(201).json({ message: 'Заявка отправлена', application: rows[0] });
@@ -345,7 +356,6 @@ app.get('/api/applications/my', requireAuth, async (req, res) => {
   );
   res.json({ applications: rows });
 });
-
 app.get('/api/admin/stats', requireAuth, requireAdmin, async (_req, res) => {
   const [u, p, a] = await Promise.all([
     pool.query('SELECT COUNT(*)::int AS c FROM users'),

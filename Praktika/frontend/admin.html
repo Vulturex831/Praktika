@@ -164,3 +164,59 @@
   </script>
 </body>
 </html>
+<link rel="stylesheet" href="/assets/meken.css">
+  <style>
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid #3f3a39;
+      padding: 22px;
+      margin-top: 18px;
+    }
+    .grid-3 > .panel { margin-top: 0; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 11px; color: #c9c2bc; letter-spacing: .3px; }
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      background: #0e0d0d;
+      border: 1px solid #514a48;
+      color: var(--text);
+      font: 13px var(--sans);
+    }
+    .field input[type="file"] { padding: 7px 10px; }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td {
+      padding: 11px 10px;
+      border-bottom: 1px solid #332f30;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+    }
+    tbody tr:hover { background: rgba(197, 163, 106, 0.04); }
+    table select { padding: 6px 8px; font-size: 11px; }
+    table .outline { min-width: 0; padding: 6px 12px; font-size: 10px; }
+    @media (max-width: 850px) {
+      .grid-3 { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 620px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>

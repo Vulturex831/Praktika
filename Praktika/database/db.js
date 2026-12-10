@@ -23,37 +23,31 @@ async function runMigrations() {
     )
   `);
 
-  const version = '001_init';
-  const applied = await pool.query(
-    'SELECT version FROM schema_migrations WHERE version = $1',
-    [version]
-  );
+  const migrationsDir = path.join(__dirname, 'migrations');
+  const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
 
-  if (applied.rows.length) {
-    console.log(`[MEKEN] Миграция ${version} уже применена`);
-    return;
-  }
-
-  const sql = fs.readFileSync(
-    path.join(__dirname, 'migrations', '001_init.sql'),
-    'utf8'
-  );
-
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(sql);
-    await client.query(
-      'INSERT INTO schema_migrations (version) VALUES ($1)',
+  for (const file of migrations) {
+    const version = file.replace(/\.sql$/, '');
+    const applied = await pool.query(
+      'SELECT version FROM schema_migrations WHERE version = $1',
       [version]
     );
-    await client.query('COMMIT');
-    console.log(`[MEKEN] Миграция ${version} применена`);
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
+    if (applied.rows.length) continue;
+
+    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(sql);
+      await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [version]);
+      await client.query('COMMIT');
+      console.log(`[MEKEN] Миграция ${version} применена`);
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }
 
