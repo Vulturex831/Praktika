@@ -5,6 +5,75 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Админ-панель — MEKEN</title>
   <link rel="stylesheet" href="/assets/meken.css">
+  <style>
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid #3f3a39;
+      padding: 22px;
+      margin-top: 18px;
+    }
+    .grid-3 > .panel { margin-top: 0; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 11px; color: #c9c2bc; letter-spacing: .3px; }
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      background: #0e0d0d;
+      border: 1px solid #514a48;
+      color: var(--text);
+      font: 13px var(--sans);
+    }
+    .field input[type="file"] { padding: 7px 10px; }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border: 1px solid #5b5248;
+      background: #1d1a18;
+      color: #e8d8bb;
+      font-size: 10px;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+    }
+    .badge.ok { border-color: #4d7a55; background: rgba(77, 122, 85, 0.16); color: #9fd8a9; }
+    .badge.warn { border-color: #9e7d43; background: rgba(197, 163, 106, 0.14); color: #e8cf9d; }
+    .badge.bad { border-color: #8c4848; background: rgba(140, 72, 72, 0.16); color: #e5a3a3; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td {
+      padding: 11px 10px;
+      border-bottom: 1px solid #332f30;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+    }
+    tbody tr:hover { background: rgba(197, 163, 106, 0.04); }
+    table select { padding: 6px 8px; font-size: 11px; }
+    table .outline, table .primary { min-width: 0; padding: 6px 12px; font-size: 10px; }
+    .req-thumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .req-thumbs img { width: 48px; height: 36px; object-fit: cover; border: 1px solid #514a48; }
+    @media (max-width: 850px) {
+      .grid-3 { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 620px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
   <header>
@@ -26,7 +95,28 @@
     <section class="grid-3">
       <div class="panel"><div class="sub">Пользователей</div><div id="sUsers" style="font:26px var(--serif);margin-top:4px">—</div></div>
       <div class="panel"><div class="sub">Объектов</div><div id="sProps" style="font:26px var(--serif);margin-top:4px">—</div></div>
-      <div class="panel"><div class="sub">Заявок</div><div id="sApps" style="font:26px var(--serif);margin-top:4px">—</div></div>
+      <div class="panel"><div class="sub">Заявок на просмотр</div><div id="sApps" style="font:26px var(--serif);margin-top:4px">—</div></div>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <div>
+          <div class="eyebrow">Модерация контента</div>
+          <h2 style="font:20px var(--serif);font-weight:400;margin:4px 0 0">Заявки на публикацию, изменение и удаление объектов</h2>
+        </div>
+        <select id="sPropReqFilter" onchange="loadPropRequests()" style="padding:7px 10px;background:#0e0d0d;border:1px solid #514a48;color:#fff;align-self:center">
+          <option value="PENDING" selected>Ожидают проверки (PENDING)</option>
+          <option value="">Все заявки</option>
+          <option value="APPROVED">Одобренные (APPROVED)</option>
+          <option value="REJECTED">Отклонённые (REJECTED)</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Тип</th><th>Автор</th><th>Данные объекта</th><th>Статус</th><th>Модерация</th></tr></thead>
+          <tbody id="tPropReqs"></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="panel">
@@ -83,7 +173,7 @@
 
     <section class="panel">
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-        <h2 style="font:20px var(--serif);font-weight:400;margin:0">Заявки</h2>
+        <h2 style="font:20px var(--serif);font-weight:400;margin:0">Заявки на просмотр</h2>
         <select id="sAppFilter" onchange="loadApps()" style="padding:7px 10px;background:#0e0d0d;border:1px solid #514a48;color:#fff"><option value="">Все статусы</option><option value="NEW">NEW</option><option value="IN_REVIEW">IN_REVIEW</option><option value="APPROVED">APPROVED</option><option value="REJECTED">REJECTED</option></select>
       </div>
       <div class="table-wrap">
@@ -98,12 +188,81 @@
   <div class="toast" id="toast"></div>
   <script src="/assets/meken.js"></script>
   <script>
+    const REQ_TYPE_LABEL = { create: 'Публикация', edit: 'Редактирование', delete: 'Удаление' };
+    const REQ_STATUS_BADGE = { PENDING: 'warn', APPROVED: 'ok', REJECTED: 'bad' };
+
     async function refreshAll() {
       const { stats } = await Meken.api('/api/admin/stats');
       document.getElementById('sUsers').textContent = stats.usersCount;
       document.getElementById('sProps').textContent = stats.propertiesCount;
       document.getElementById('sApps').textContent = stats.applicationsCount;
-      await Promise.all([loadProps(), loadUsers(), loadApps()]);
+      await Promise.all([loadPropRequests(), loadProps(), loadUsers(), loadApps()]);
+    }
+
+    async function loadPropRequests() {
+      const st = encodeURIComponent(document.getElementById('sPropReqFilter').value || '');
+      const { requests } = await Meken.api(`/api/admin/property-requests?status=${st}`);
+      document.getElementById('tPropReqs').innerHTML = requests.length
+        ? requests.map((r) => {
+            const imgs = Array.isArray(r.images) ? r.images : [];
+            const thumbs = imgs.length
+              ? `<div class="req-thumbs">${imgs.map((u) => `<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" alt=""></a>`).join('')}</div>`
+              : '';
+            const badgeCls = REQ_STATUS_BADGE[r.status] || '';
+            const actions = r.status === 'PENDING'
+              ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
+                   <button type="button" class="primary" onclick="approvePropReq(${r.id})">Одобрить</button>
+                   <button type="button" class="outline" onclick="rejectPropReq(${r.id})">Отклонить</button>
+                 </div>`
+              : `<span class="sub">${esc(r.admin_comment || 'Обработано')}</span>`;
+            return `
+              <tr>
+                <td>#${r.id}<div class="sub">${new Date(r.created_at).toLocaleDateString('ru-RU')}</div></td>
+                <td><span class="badge">${esc(REQ_TYPE_LABEL[r.request_type] || r.request_type)}</span>${r.property_id ? `<div class="sub" style="margin-top:4px">Объект #${r.property_id}</div>` : ''}</td>
+                <td>${esc(r.user_first_name)} ${esc(r.user_last_name)}<div class="sub">${esc(r.contact_phone || r.user_phone)}</div><div class="sub">${esc(r.user_email)}</div></td>
+                <td>
+                  <strong>${esc(r.title || r.current_property_title || 'Без названия')}</strong>
+                  <div class="sub">${esc(r.city || 'Алматы')} · ${esc(r.address || '—')}</div>
+                  <div class="sub">${r.price != null ? Number(r.price).toLocaleString('ru-RU') + ' ₸' : '—'} · ${esc(r.property_type || '')} · ${esc(r.rooms ?? '—')} комн. · ${esc(r.area ?? '—')} м²</div>
+                  ${r.description ? `<div class="sub" style="margin-top:4px;max-width:360px">${esc(r.description)}</div>` : ''}
+                  ${r.user_comment ? `<div style="margin-top:4px;color:#e8cf9d">Комментарий автора: ${esc(r.user_comment)}</div>` : ''}
+                  ${thumbs}
+                </td>
+                <td><span class="badge ${badgeCls}">${esc(r.status)}</span></td>
+                <td>${actions}</td>
+              </tr>`;
+          }).join('')
+        : `<tr><td colspan="6" class="sub">Заявок в выбранном статусе нет.</td></tr>`;
+    }
+
+    async function approvePropReq(id) {
+      const comment = prompt('Комментарий при одобрении (необязательно):');
+      if (comment === null) return;
+      try {
+        const res = await Meken.api(`/api/admin/property-requests/${id}/approve`, {
+          method: 'POST',
+          body: JSON.stringify({ admin_comment: comment })
+        });
+        toast(res.message);
+        refreshAll();
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function rejectPropReq(id) {
+      const comment = prompt('Укажите причину отклонения заявки:');
+      if (comment === null) return;
+      try {
+        const res = await Meken.api(`/api/admin/property-requests/${id}/reject`, {
+          method: 'POST',
+          body: JSON.stringify({ admin_comment: comment })
+        });
+        toast(res.message);
+        refreshAll();
+      } catch (err) {
+        toast(err.message);
+      }
     }
 
     async function addProperty(e) {
@@ -164,59 +323,3 @@
   </script>
 </body>
 </html>
-<link rel="stylesheet" href="/assets/meken.css">
-  <style>
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .panel {
-      background: var(--panel);
-      border: 1px solid #3f3a39;
-      padding: 22px;
-      margin-top: 18px;
-    }
-    .grid-3 > .panel { margin-top: 0; }
-    .field { display: flex; flex-direction: column; gap: 6px; }
-    .field label { font-size: 11px; color: #c9c2bc; letter-spacing: .3px; }
-    .field input,
-    .field select,
-    .field textarea {
-      width: 100%;
-      padding: 10px 12px;
-      background: #0e0d0d;
-      border: 1px solid #514a48;
-      color: var(--text);
-      font: 13px var(--sans);
-    }
-    .field input[type="file"] { padding: 7px 10px; }
-    .field input:focus,
-    .field select:focus,
-    .field textarea:focus {
-      outline: none;
-      border-color: var(--gold);
-    }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td {
-      padding: 11px 10px;
-      border-bottom: 1px solid #332f30;
-      text-align: left;
-      vertical-align: middle;
-    }
-    th {
-      color: var(--gold);
-      font-weight: 700;
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: .8px;
-    }
-    tbody tr:hover { background: rgba(197, 163, 106, 0.04); }
-    table select { padding: 6px 8px; font-size: 11px; }
-    table .outline { min-width: 0; padding: 6px 12px; font-size: 10px; }
-    @media (max-width: 850px) {
-      .grid-3 { grid-template-columns: 1fr 1fr; }
-    }
-    @media (max-width: 620px) {
-      .grid-3, .grid-2 { grid-template-columns: 1fr; }
-    }
-  </style>
-</head>

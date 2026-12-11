@@ -5,149 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Личный кабинет — MEKEN</title>
   <link rel="stylesheet" href="/assets/meken.css">
-</head>
-<body>
-  <header>
-    <div class="wrap brandline">
-      <a class="brand" href="/index.html">MEKEN<small>REAL ESTATE · KAZAKHSTAN</small></a>
-      <div class="head-actions" id="headerAuthControls"></div>
-    </div>
-    <nav class="wrap nav">
-      <a href="/index.html">Главная</a>
-      <a href="/account.html" class="active">Личный кабинет</a>
-    </nav>
-  </header>
-
-  <main class="wrap" style="padding:28px 0 48px">
-    <div id="guestBox" class="panel" style="display:none">
-      <h1 style="font:26px var(--serif);font-weight:400;margin:0 0 8px">Требуется авторизация</h1>
-      <p class="sub">Войдите или зарегистрируйтесь для доступа к личному кабинету.</p>
-      <button type="button" class="primary" onclick="openAuthModal('login')">Войти в аккаунт</button>
-    </div>
-
-    <div id="userBox" style="display:none">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px">
-        <div>
-          <div class="eyebrow">Личный кабинет</div>
-          <h1 id="uHeading" style="font:28px var(--serif);font-weight:400;margin:4px 0 0">Профиль</h1>
-        </div>
-        <button type="button" class="outline" onclick="Meken.logout()">Выйти из аккаунта</button>
-      </div>
-
-      <div class="grid-2">
-        <section class="panel">
-          <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Персональная информация</h2>
-          <form onsubmit="updateProfile(event)">
-            <div class="grid-2">
-              <div class="field"><label>Имя</label><input id="fFirst" name="first_name" required></div>
-              <div class="field"><label>Фамилия</label><input id="fLast" name="last_name" required></div>
-            </div>
-            <div class="field" style="margin-top:10px"><label>Email</label><input id="fEmail" disabled></div>
-            <div class="field" style="margin-top:10px"><label>Телефон</label><input id="fPhone" name="phone" required></div>
-            <div style="margin-top:10px"><span class="badge" id="fRole">Роль: USER</span></div>
-            <button type="submit" class="primary" style="margin-top:14px">Сохранить изменения</button>
-          </form>
-        </section>
-
-        <section class="panel">
-          <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Изменение пароля</h2>
-          <form onsubmit="changePass(event)">
-            <div class="field"><label>Текущий пароль</label><input type="password" name="current_password" required></div>
-            <div class="field" style="margin-top:10px"><label>Новый пароль</label><input type="password" name="new_password" required minlength="8"></div>
-            <div class="field" style="margin-top:10px"><label>Подтверждение нового пароля</label><input type="password" name="new_password_confirm" required minlength="8"></div>
-            <button type="submit" class="primary" style="margin-top:14px">Обновить пароль</button>
-          </form>
-        </section>
-      </div>
-
-      <section class="panel">
-        <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Избранное</h2>
-        <div class="cards" id="favGrid"></div>
-      </section>
-
-      <section class="panel">
-        <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Мои заявки</h2>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Дата</th><th>Объект</th><th>Контакт</th><th>Сообщение</th><th>Статус</th></tr></thead>
-            <tbody id="appsBody"></tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </main>
-
-  <div class="toast" id="toast"></div>
-  <script src="/assets/meken.js"></script>
-  <script>
-    const STATUS_UI = {
-      NEW: ['Новая', 'warn'],
-      IN_REVIEW: ['Рассматривается', ''],
-      APPROVED: ['Одобрена', 'ok'],
-      REJECTED: ['Отклонена', 'bad']
-    };
-
-    async function onAuthChanged() {
-      if (new URLSearchParams(location.search).get('denied') === '1') {
-        toast('Доступ к /admin разрешён только администратору');
-      }
-      if (!Meken.user) {
-        document.getElementById('guestBox').style.display = 'block';
-        document.getElementById('userBox').style.display = 'none';
-        return;
-      }
-      document.getElementById('guestBox').style.display = 'none';
-      document.getElementById('userBox').style.display = 'block';
-      document.getElementById('uHeading').textContent = `${Meken.user.first_name} ${Meken.user.last_name}`;
-      document.getElementById('fFirst').value = Meken.user.first_name;
-      document.getElementById('fLast').value = Meken.user.last_name;
-      document.getElementById('fEmail').value = Meken.user.email;
-      document.getElementById('fPhone').value = Meken.user.phone;
-      document.getElementById('fRole').textContent = `Роль: ${Meken.user.role}`;
-
-      const [favData, appData] = await Promise.all([Meken.api('/api/favorites'), Meken.api('/api/applications/my')]);
-      document.getElementById('favGrid').innerHTML = favData.favorites.length
-        ? favData.favorites.map((p) => {
-            const img = (Array.isArray(p.images) && p.images[0]) || 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=80';
-            return `
-              <article class="card">
-                <div class="card-img"><img src="${esc(img)}" alt=""><button type="button" class="fav on" onclick="unfav(${p.id})">♥</button></div>
-                <div class="card-body"><div class="card-price">${Number(p.price).toLocaleString('ru-RU')} ₸</div><div class="card-title">${esc(p.title)}</div><div class="address">${esc(p.city)} · ${esc(p.address)}</div></div>
-              </article>`;
-          }).join('')
-        : `<p class="sub">Список избранного пуст.</p>`;
-
-      document.getElementById('appsBody').innerHTML = appData.applications.length
-        ? appData.applications.map((a) => {
-            const [label, cls] = STATUS_UI[a.status] || [a.status, ''];
-            return `<tr><td>${new Date(a.created_at).toLocaleDateString('ru-RU')}</td><td>${esc(a.property_title || 'Объект')}</td><td>${esc(a.phone)}</td><td>${esc(a.message || '—')}</td><td><span class="badge ${cls}">${label}</span></td></tr>`;
-          }).join('')
-        : `<tr><td colspan="5" class="sub">Заявок пока нет.</td></tr>`;
-    }
-
-    async function unfav(id) { await Meken.api(`/api/favorites/${id}/toggle`, { method: 'POST' }); toast('Удалено из избранного'); onAuthChanged(); }
-    async function updateProfile(e) {
-      e.preventDefault();
-      const res = await Meken.api('/api/users/profile', { method: 'PATCH', body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())) });
-      Meken.user = res.user;
-      Meken.renderHeader();
-      toast(res.message);
-    }
-    async function changePass(e) {
-      e.preventDefault();
-      try {
-        const res = await Meken.api('/api/users/change-password', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())) });
-        e.target.reset();
-        toast(res.message);
-      } catch (err) { toast(err.message); }
-    }
-
-    document.addEventListener('DOMContentLoaded', async () => { await Meken.init(); onAuthChanged(); });
-  </script>
-</body>
-</html>
-<link rel="stylesheet" href="/assets/meken.css">
   <style>
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .panel {
       background: var(--panel);
@@ -158,7 +17,9 @@
     .grid-2 > .panel { margin-top: 0; }
     .field { display: flex; flex-direction: column; gap: 6px; }
     .field label { font-size: 11px; color: #c9c2bc; letter-spacing: .3px; }
-    .field input {
+    .field input,
+    .field select,
+    .field textarea {
       width: 100%;
       padding: 10px 12px;
       background: #0e0d0d;
@@ -166,7 +27,10 @@
       color: var(--text);
       font: 13px var(--sans);
     }
-    .field input:focus { outline: none; border-color: var(--gold); }
+    .field input[type="file"] { padding: 7px 10px; }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus { outline: none; border-color: var(--gold); }
     .field input:disabled { opacity: .65; cursor: not-allowed; }
     .badge {
       display: inline-block;
@@ -197,8 +61,354 @@
       letter-spacing: .8px;
     }
     tbody tr:hover { background: rgba(197, 163, 106, 0.04); }
+    table .outline { min-width: 0; padding: 6px 12px; font-size: 10px; }
+    .mode-banner {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      border: 1px solid #9e7d43;
+      background: rgba(197, 163, 106, 0.1);
+      color: #e8cf9d;
+      font-size: 12px;
+    }
+    @media (max-width: 850px) {
+      .grid-3 { grid-template-columns: 1fr 1fr; }
+    }
     @media (max-width: 780px) {
-      .grid-2 { grid-template-columns: 1fr; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
     }
   </style>
 </head>
+<body>
+  <header>
+    <div class="wrap brandline">
+      <a class="brand" href="/index.html">MEKEN<small>REAL ESTATE · KAZAKHSTAN</small></a>
+      <div class="head-actions" id="headerAuthControls"></div>
+    </div>
+    <nav class="wrap nav">
+      <a href="/index.html">Главная</a>
+      <a href="/catalog.html">Каталог</a>
+      <a href="/account.html" class="active">Личный кабинет</a>
+    </nav>
+  </header>
+
+  <main class="wrap" style="padding:28px 0 48px">
+    <div id="guestBox" class="panel" style="display:none">
+      <h1 style="font:26px var(--serif);font-weight:400;margin:0 0 8px">Требуется авторизация</h1>
+      <p class="sub">Войдите или зарегистрируйтесь, чтобы размещать объявления и управлять профилем.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="primary" onclick="openAuthModal('login')">Войти в аккаунт</button>
+        <button type="button" class="outline" onclick="openAuthModal('register')">Регистрация</button>
+      </div>
+    </div>
+
+    <div id="userBox" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px">
+        <div>
+          <div class="eyebrow">Личный кабинет</div>
+          <h1 id="uHeading" style="font:28px var(--serif);font-weight:400;margin:4px 0 0">Профиль</h1>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a class="primary" href="#publish" style="text-decoration:none;display:inline-flex;align-items:center">+ Разместить объект</a>
+          <button type="button" class="outline" onclick="Meken.logout()">Выйти из аккаунта</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <section class="panel">
+          <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Персональная информация</h2>
+          <form onsubmit="updateProfile(event)">
+            <div class="grid-2">
+              <div class="field"><label>Имя</label><input id="fFirst" name="first_name" required></div>
+              <div class="field"><label>Фамилия</label><input id="fLast" name="last_name" required></div>
+            </div>
+            <div class="field" style="margin-top:10px"><label>Email</label><input id="fEmail" disabled></div>
+            <div class="field" style="margin-top:10px"><label>Телефон</label><input id="fPhone" name="phone" required></div>
+            <div style="margin-top:10px"><span class="badge" id="fRole">Роль: USER</span></div>
+            <button type="submit" class="primary" style="margin-top:14px">Сохранить изменения</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Изменение пароля</h2>
+          <form onsubmit="changePass(event)">
+            <div class="field"><label>Текущий пароль</label><input type="password" name="current_password" required></div>
+            <div class="field" style="margin-top:10px"><label>Новый пароль</label><input type="password" name="new_password" required minlength="8"></div>
+            <div class="field" style="margin-top:10px"><label>Подтверждение нового пароля</label><input type="password" name="new_password_confirm" required minlength="8"></div>
+            <button type="submit" class="primary" style="margin-top:14px">Обновить пароль</button>
+          </form>
+        </section>
+      </div>
+
+      <section class="panel" id="publish">
+        <div class="eyebrow">Публикация и редактирование</div>
+        <h2 id="reqFormTitle" style="font:20px var(--serif);font-weight:400;margin:4px 0 12px">Разместить объект на модерацию</h2>
+        <div id="editModeBanner" class="mode-banner">
+          <span id="editModeText">Режим редактирования объекта</span>
+          <button type="button" class="outline" style="padding:5px 10px;min-width:0;font-size:10px" onclick="resetPropertyForm()">Отменить редактирование</button>
+        </div>
+        <form id="propRequestForm" onsubmit="submitPropertyRequest(event)">
+          <input type="hidden" name="request_type" id="prType" value="create">
+          <input type="hidden" name="property_id" id="prPropId" value="">
+          <input type="hidden" name="existing_images" id="prExistingImages" value="">
+          <div class="grid-3">
+            <div class="field"><label>Название объекта *</label><input name="title" id="prTitle" placeholder="Например: 3-комнатная квартира в ЖК Esentai" required minlength="3"></div>
+            <div class="field"><label>Тип недвижимости *</label>
+              <select name="property_type" id="prPropType">
+                <option value="Квартира">Квартира</option>
+                <option value="Апартаменты">Апартаменты</option>
+                <option value="Дом / Коттедж">Дом / Коттедж</option>
+                <option value="Таунхаус">Таунхаус</option>
+                <option value="Коммерческая">Коммерческая</option>
+              </select>
+            </div>
+            <div class="field"><label>Тип сделки *</label>
+              <select name="deal_type" id="prDealType">
+                <option value="buy">Продажа</option>
+                <option value="rent">Долгосрочная аренда</option>
+                <option value="daily">Посуточно</option>
+              </select>
+            </div>
+            <div class="field"><label>Цена (₸) *</label><input name="price" id="prPrice" type="number" min="0" step="1" placeholder="65000000" required></div>
+            <div class="field"><label>Город *</label><input name="city" id="prCity" value="Алматы" required></div>
+            <div class="field"><label>Район и адрес *</label><input name="address" id="prAddress" placeholder="Бостандыкский район, пр. Аль-Фараби, 77" required minlength="3"></div>
+            <div class="field"><label>Комнат *</label><input name="rooms" id="prRooms" type="number" min="0" value="2" required></div>
+            <div class="field"><label>Площадь (м²) *</label><input name="area" id="prArea" type="number" min="1" step="0.1" placeholder="72.5" required></div>
+            <div class="field"><label>Контактный телефон *</label><input name="contact_phone" id="prPhone" placeholder="+7 777 000 00 00" required></div>
+          </div>
+          <div class="grid-2" style="margin-top:10px">
+            <div class="field"><label>Загрузить фотографии (до 8 файлов, JPEG/PNG/WebP)</label><input type="file" name="images" id="prFiles" multiple accept="image/jpeg,image/png,image/webp"></div>
+            <div class="field"><label>Или ссылки на фото (через запятую)</label><input name="image_urls" id="prUrls" placeholder="https://..."></div>
+          </div>
+          <div class="field" style="margin-top:10px"><label>Описание объекта (этаж, состояние, инфраструктура) *</label><textarea name="description" id="prDesc" rows="3" placeholder="Опишите планировку, этаж, год постройки и особенности объекта..." required minlength="10"></textarea></div>
+          <div class="field" style="margin-top:10px"><label>Комментарий для модератора (необязательно)</label><input name="user_comment" id="prComment" placeholder="Дополнительная информация для проверки"></div>
+          <button type="submit" id="prSubmitBtn" class="primary" style="margin-top:14px">Отправить на модерацию →</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Мои объекты</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Название</th><th>Адрес</th><th>Цена</th><th>Статус</th><th>Действия</th></tr></thead>
+            <tbody id="myPropsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Мои заявки на модерацию объектов</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Дата</th><th>Тип заявки</th><th>Объект</th><th>Цена</th><th>Статус</th><th>Комментарий модератора</th></tr></thead>
+            <tbody id="propReqsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Избранное</h2>
+        <div class="cards" id="favGrid"></div>
+      </section>
+
+      <section class="panel">
+        <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Мои запросы на просмотр</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Дата</th><th>Объект</th><th>Контакт</th><th>Сообщение</th><th>Статус</th></tr></thead>
+            <tbody id="appsBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="/assets/meken.js"></script>
+  <script>
+    const STATUS_UI = {
+      NEW: ['Новая', 'warn'],
+      IN_REVIEW: ['Рассматривается', ''],
+      PENDING: ['На модерации', 'warn'],
+      APPROVED: ['Одобрена', 'ok'],
+      REJECTED: ['Отклонена', 'bad']
+    };
+    const REQ_TYPE_UI = {
+      create: 'Публикация',
+      edit: 'Редактирование',
+      delete: 'Удаление'
+    };
+    let myPropertiesCache = [];
+
+    async function onAuthChanged() {
+      if (new URLSearchParams(location.search).get('denied') === '1') {
+        toast('Доступ к /admin разрешён только администратору');
+      }
+      if (!Meken.user) {
+        document.getElementById('guestBox').style.display = 'block';
+        document.getElementById('userBox').style.display = 'none';
+        return;
+      }
+      document.getElementById('guestBox').style.display = 'none';
+      document.getElementById('userBox').style.display = 'block';
+      document.getElementById('uHeading').textContent = `${Meken.user.first_name} ${Meken.user.last_name}`;
+      document.getElementById('fFirst').value = Meken.user.first_name;
+      document.getElementById('fLast').value = Meken.user.last_name;
+      document.getElementById('fEmail').value = Meken.user.email;
+      document.getElementById('fPhone').value = Meken.user.phone;
+      document.getElementById('fRole').textContent = `Роль: ${Meken.user.role}`;
+      if (!document.getElementById('prPhone').value) {
+        document.getElementById('prPhone').value = Meken.user.phone || '';
+      }
+
+      const [favData, appData, myPropsData, propReqsData] = await Promise.all([
+        Meken.api('/api/favorites'),
+        Meken.api('/api/applications/my'),
+        Meken.api('/api/my/properties'),
+        Meken.api('/api/property-requests/my')
+      ]);
+
+      myPropertiesCache = myPropsData.properties || [];
+      document.getElementById('myPropsBody').innerHTML = myPropertiesCache.length
+        ? myPropertiesCache.map((p) => `
+            <tr>
+              <td>#${p.id}</td>
+              <td><a href="/property.html?id=${p.id}" style="color:var(--text)">${esc(p.title)}</a></td>
+              <td>${esc(p.city)} · ${esc(p.address)}</td>
+              <td>${Number(p.price).toLocaleString('ru-RU')} ₸</td>
+              <td><span class="badge ok">${esc(p.status)}</span></td>
+              <td style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="outline" onclick="startEditProperty(${p.id})">Редактировать</button>
+                <button type="button" class="outline" onclick="requestDeleteProperty(${p.id})">Удалить</button>
+              </td>
+            </tr>`).join('')
+        : `<tr><td colspan="6" class="sub">У вас пока нет опубликованных объектов.</td></tr>`;
+
+      const reqs = propReqsData.requests || [];
+      document.getElementById('propReqsBody').innerHTML = reqs.length
+        ? reqs.map((r) => {
+            const [label, cls] = STATUS_UI[r.status] || [r.status, ''];
+            return `
+              <tr>
+                <td>${new Date(r.created_at).toLocaleDateString('ru-RU')}</td>
+                <td>${esc(REQ_TYPE_UI[r.request_type] || r.request_type)}</td>
+                <td>${esc(r.title || r.current_property_title || 'Объект')}</td>
+                <td>${r.price != null ? Number(r.price).toLocaleString('ru-RU') + ' ₸' : '—'}</td>
+                <td><span class="badge ${cls}">${label}</span></td>
+                <td>${esc(r.admin_comment || '—')}</td>
+              </tr>`;
+          }).join('')
+        : `<tr><td colspan="6" class="sub">Заявок на размещение или изменение объектов пока нет.</td></tr>`;
+
+      document.getElementById('favGrid').innerHTML = favData.favorites.length
+        ? favData.favorites.map((p) => {
+            const img = (Array.isArray(p.images) && p.images[0]) || 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=80';
+            return `
+              <article class="card">
+                <div class="card-img"><img src="${esc(img)}" alt=""><button type="button" class="fav on" onclick="unfav(${p.id})">♥</button></div>
+                <div class="card-body"><div class="card-price">${Number(p.price).toLocaleString('ru-RU')} ₸</div><div class="card-title">${esc(p.title)}</div><div class="address">${esc(p.city)} · ${esc(p.address)}</div></div>
+              </article>`;
+          }).join('')
+        : `<p class="sub">Список избранного пуст.</p>`;
+
+      document.getElementById('appsBody').innerHTML = appData.applications.length
+        ? appData.applications.map((a) => {
+            const [label, cls] = STATUS_UI[a.status] || [a.status, ''];
+            return `<tr><td>${new Date(a.created_at).toLocaleDateString('ru-RU')}</td><td>${esc(a.property_title || 'Объект')}</td><td>${esc(a.phone)}</td><td>${esc(a.message || '—')}</td><td><span class="badge ${cls}">${label}</span></td></tr>`;
+          }).join('')
+        : `<tr><td colspan="5" class="sub">Заявок пока нет.</td></tr>`;
+    }
+
+    function startEditProperty(id) {
+      const prop = myPropertiesCache.find((x) => Number(x.id) === Number(id));
+      if (!prop) return;
+      document.getElementById('prType').value = 'edit';
+      document.getElementById('prPropId').value = prop.id;
+      document.getElementById('prExistingImages').value = JSON.stringify(Array.isArray(prop.images) ? prop.images : []);
+      document.getElementById('prTitle').value = prop.title || '';
+      document.getElementById('prPropType').value = prop.property_type || 'Квартира';
+      document.getElementById('prDealType').value = prop.deal_type || 'buy';
+      document.getElementById('prPrice').value = prop.price ?? '';
+      document.getElementById('prCity').value = prop.city || 'Алматы';
+      document.getElementById('prAddress').value = prop.address || '';
+      document.getElementById('prRooms').value = prop.rooms ?? 1;
+      document.getElementById('prArea').value = prop.area ?? '';
+      document.getElementById('prDesc').value = prop.description || '';
+      document.getElementById('prComment').value = '';
+      document.getElementById('reqFormTitle').textContent = `Заявка на редактирование объекта #${prop.id}`;
+      document.getElementById('prSubmitBtn').textContent = 'Отправить изменения на модерацию →';
+      document.getElementById('editModeText').textContent = `Редактирование объекта #${prop.id}: «${prop.title}». Текущие фото сохранятся, новые добавятся.`;
+      document.getElementById('editModeBanner').style.display = 'flex';
+      document.getElementById('publish').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function resetPropertyForm() {
+      document.getElementById('propRequestForm').reset();
+      document.getElementById('prType').value = 'create';
+      document.getElementById('prPropId').value = '';
+      document.getElementById('prExistingImages').value = '';
+      document.getElementById('prCity').value = 'Алматы';
+      if (Meken.user) document.getElementById('prPhone').value = Meken.user.phone || '';
+      document.getElementById('reqFormTitle').textContent = 'Разместить объект на модерацию';
+      document.getElementById('prSubmitBtn').textContent = 'Отправить на модерацию →';
+      document.getElementById('editModeBanner').style.display = 'none';
+    }
+
+    async function submitPropertyRequest(e) {
+      e.preventDefault();
+      try {
+        const res = await Meken.api('/api/property-requests', {
+          method: 'POST',
+          body: new FormData(e.target)
+        });
+        toast(res.message || 'Заявка отправлена на модерацию');
+        resetPropertyForm();
+        await onAuthChanged();
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function requestDeleteProperty(id) {
+      const reason = prompt('Укажите причину удаления объекта (необязательно):');
+      if (reason === null) return;
+      try {
+        const res = await Meken.api('/api/property-requests', {
+          method: 'POST',
+          body: JSON.stringify({
+            request_type: 'delete',
+            property_id: id,
+            user_comment: reason
+          })
+        });
+        toast(res.message || 'Заявка на удаление отправлена');
+        await onAuthChanged();
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function unfav(id) { await Meken.api(`/api/favorites/${id}/toggle`, { method: 'POST' }); toast('Удалено из избранного'); onAuthChanged(); }
+    async function updateProfile(e) {
+      e.preventDefault();
+      const res = await Meken.api('/api/users/profile', { method: 'PATCH', body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())) });
+      Meken.user = res.user;
+      Meken.renderHeader();
+      toast(res.message);
+    }
+    async function changePass(e) {
+      e.preventDefault();
+      try {
+        const res = await Meken.api('/api/users/change-password', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())) });
+        e.target.reset();
+        toast(res.message);
+      } catch (err) { toast(err.message); }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => { await Meken.init(); await onAuthChanged(); });
+  </script>
+</body>
+</html>

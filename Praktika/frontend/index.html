@@ -9,7 +9,7 @@
 <section class="section" id="catalog"><div class="section-head"><div><div class="eyebrow">Новые поступления</div><h2>Недвижимость, достойная внимания</h2><div class="sub">Демонстрационные объявления для макета</div></div><a class="viewall" href="catalog.html">Весь каталог ↗</a></div><div class="tabs"><button class="tab active" data-deal="">Все объекты</button><button class="tab" data-deal="buy">Покупка</button><button class="tab" data-deal="rent">Долгосрочная аренда</button><button class="tab" data-deal="daily">Посуточно</button></div><div class="cards" id="cardsGrid"></div><p id="empty" class="sub" style="display:none;padding:25px 0">Объекты не найдены.</p></section>
 <section class="section" id="districts"><div class="section-head"><div><div class="eyebrow">Откройте свой район</div><h2>Алматы — от района к району</h2></div><a class="viewall" href="#districts">Все районы ↗</a></div><div class="features"><div class="feature"><div class="feature-icon">01</div><h3>Медеуский район</h3><p>Городская динамика рядом с природой и предгорьями.</p></div><div class="feature"><div class="feature-icon">02</div><h3>Бостандыкский район</h3><p>Современные жилые комплексы, парки и инфраструктура.</p></div><div class="feature"><div class="feature-icon">03</div><h3>Алмалинский район</h3><p>Исторический центр, кафе, культура и городской ритм.</p></div></div></section>
 <section class="why" id="about"><div class="eyebrow">Философия MEKEN</div><h2 style="font:29px var(--serif);font-weight:400;margin:7px 0 0">Внимание к пространству. Уважение к вашему времени.</h2><div class="features"><div class="feature"><div class="feature-icon">◇</div><h3>Продуманный выбор</h3><p>Важные характеристики и фотографии собраны в одном месте.</p></div><div class="feature"><div class="feature-icon">⌖</div><h3>Понятная локация</h3><p>Район и местоположение представлены с учётом приватности владельца.</p></div><div class="feature"><div class="feature-icon">↗</div><h3>Прямой контакт</h3><p>Связывайтесь с собственником и договаривайтесь о просмотре.</p></div></div></section>
-<section class="cta"><div><h2>Есть объект, который достоин внимания?</h2><p>Разместите объявление на MEKEN.</p></div><button class="primary" onclick="openAuthModal('register')">Разместить объект →</button></section>
+<section class="cta"><div><h2>Есть объект, который достоин внимания?</h2><p>Разместите объявление на MEKEN.</p></div><button class="primary" onclick="goPublish()">Разместить объект →</button></section>
 </div></main><footer class="footer" id="contacts"><div class="wrap footer-row"><div><div class="brand">MEKEN</div><div>Недвижимость с характером · Казахстан</div></div><div>Демонстрационный макет · 2026<br>© MEKEN</div></div></footer>
 <div class="toast" id="toast"></div>
 
@@ -38,6 +38,20 @@ async function loadCatalog(deal = activeDeal) {
 async function toggleFav(id) { if(!Meken.user){openAuthModal('login');return;} try {const r=await Meken.api(`/api/favorites/${id}/toggle`,{method:'POST'});Meken.favoriteIds=new Set(r.favoriteIds||[]);toast(r.favorited?'Добавлено в избранное':'Удалено из избранного');loadCatalog();}catch(e){toast(e.message)} }
 function syncTopFav(){const b=document.getElementById('topFavBtn');if(b&&featuredId)b.textContent=Meken.favoriteIds.has(Number(featuredId))?'♥ В избранном':'♡ В избранное';}
 function toggleTopFav(){if(featuredId)toggleFav(featuredId);else toast('В каталоге пока нет объектов');}
+function goPublish() {
+  if (Meken.user) {
+    location.href = '/account.html#publish';
+    return;
+  }
+  openAuthModal('register');
+}
+function onAuthChanged() {
+  if (Meken.user && window.__redirectAfterAuth) {
+    const target = window.__redirectAfterAuth;
+    window.__redirectAfterAuth = null;
+    location.href = target;
+  }
+}
 async function sendApplication(e){e.preventDefault();const payload=Object.fromEntries(new FormData(e.target).entries());if(featuredId)payload.property_id=featuredId;try{const r=await Meken.api('/api/applications',{method:'POST',body:JSON.stringify(payload)});toast(r.message||'Заявка отправлена');e.target.reset();}catch(err){toast(err.message)}}
 function toggleDescription(btn){const p=document.getElementById('description');p.classList.toggle('expanded');btn.textContent=p.classList.contains('expanded')?'Свернуть ↑':'Читать далее ⟶';}
 function showPhone(){toast('Свяжитесь с владельцем через форму заявки.');}
