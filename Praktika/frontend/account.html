@@ -126,13 +126,13 @@
               <div class="field"><label>Фамилия</label><input id="fLast" name="last_name" required></div>
             </div>
             <div class="field" style="margin-top:10px"><label>Email</label><input id="fEmail" disabled></div>
-            <div class="field" style="margin-top:10px"><label>Телефон</label><input id="fPhone" name="phone" required></div>
+            <div class="field" style="margin-top:10px"><label>Телефон</label><input id="fPhone" name="phone" readonly></div>
             <div style="margin-top:10px"><span class="badge" id="fRole">Роль: USER</span></div>
             <button type="submit" class="primary" style="margin-top:14px">Сохранить изменения</button>
           </form>
         </section>
 
-        <section class="panel">
+        <section class="panel" id="passwordPanel">
           <h2 style="font:20px var(--serif);font-weight:400;margin:0 0 12px">Изменение пароля</h2>
           <form onsubmit="changePass(event)">
             <div class="field"><label>Текущий пароль</label><input type="password" name="current_password" required></div>
@@ -259,6 +259,7 @@
       document.getElementById('fLast').value = Meken.user.last_name;
       document.getElementById('fEmail').value = Meken.user.email;
       document.getElementById('fPhone').value = Meken.user.phone;
+      document.getElementById('passwordPanel').style.display = Meken.user.role === 'ADMIN' ? '' : 'none';
       document.getElementById('fRole').textContent = `Роль: ${Meken.user.role}`;
       if (!document.getElementById('prPhone').value) {
         document.getElementById('prPhone').value = Meken.user.phone || '';

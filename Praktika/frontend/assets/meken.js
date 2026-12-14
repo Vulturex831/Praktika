@@ -81,40 +81,31 @@ function ensureAuthModal() {
       <div class="auth-tabs">
         <button type="button" class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Вход</button>
         <button type="button" class="auth-tab" id="tabRegister" onclick="switchAuthTab('register')">Регистрация</button>
-        <button type="button" class="auth-tab" id="tabForgot" onclick="switchAuthTab('forgot')">Пароль</button>
+        <button type="button" class="auth-tab" id="tabForgot" onclick="switchAuthTab('forgot')">Админ</button>
       </div>
 
-      <form id="formLogin" onsubmit="handleAuthSubmit(event, '/api/auth/login')">
+      <form id="formLogin" onsubmit="handleAuthSubmit(event, '/api/auth/phone/login')">
         <h2>Вход в MEKEN</h2>
-        <div class="field"><label>Email</label><input type="email" name="email" required></div>
-        <div class="field" style="margin-top:10px"><label>Пароль</label><input type="password" name="password" required></div>
-        <button type="submit" class="primary" style="width:100%;margin-top:14px">Войти</button>
+        <div class="field"><label>Телефон</label><input type="tel" name="phone" placeholder="+7 700 000 00 00" required></div>
+        <button type="button" class="outline" style="width:100%;margin-top:10px" onclick="requestPhoneCode(this)">Получить код</button>
+        <div class="field" style="margin-top:10px"><label>Одноразовый код</label><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></div>
+        <button type="submit" class="primary">Войти</button>
       </form>
-
-      <form id="formRegister" style="display:none" onsubmit="handleAuthSubmit(event, '/api/auth/register')">
+      <form id="formRegister" style="display:none" onsubmit="handleAuthSubmit(event, '/api/auth/phone/register')">
         <h2>Регистрация</h2>
-        <p>Пароль: от 8 символов, минимум 1 заглавная буква и 1 цифра.</p>
-        <div class="grid-2">
-          <div class="field"><label>Имя</label><input type="text" name="first_name" required minlength="2"></div>
-          <div class="field"><label>Фамилия</label><input type="text" name="last_name" required minlength="2"></div>
-        </div>
-        <div class="field" style="margin-top:10px"><label>Email</label><input type="email" name="email" required></div>
-        <div class="field" style="margin-top:10px"><label>Телефон</label><input type="tel" name="phone" required minlength="7"></div>
-        <div class="field" style="margin-top:10px"><label>Пароль</label><input type="password" name="password" required minlength="8"></div>
-        <div class="field" style="margin-top:10px"><label>Подтверждение пароля</label><input type="password" name="password_confirm" required minlength="8"></div>
-        <button type="submit" class="primary" style="width:100%;margin-top:14px">Создать аккаунт</button>
-      </form>
-
-      <form id="formForgot" style="display:none" onsubmit="handleForgot(event)">
-        <h2>Восстановление пароля</h2>
+        <div class="grid-2"><div class="field"><label>Имя</label><input name="first_name" required minlength="2" maxlength="100"></div><div class="field"><label>Фамилия</label><input name="last_name" required minlength="2" maxlength="100"></div></div>
         <div class="field"><label>Email</label><input type="email" name="email" required></div>
-        <button type="submit" class="primary" style="width:100%;margin-top:14px">Получить код</button>
-        <div id="resetBox" style="display:none;margin-top:12px;border-top:1px solid #3c3635;padding-top:12px">
-          <div class="field"><label>Код восстановления</label><input type="text" id="rToken"></div>
-          <div class="field" style="margin-top:8px"><label>Новый пароль</label><input type="password" id="rPass" minlength="8"></div>
-          <div class="field" style="margin-top:8px"><label>Подтверждение пароля</label><input type="password" id="rPassConf" minlength="8"></div>
-          <button type="button" class="outline" style="width:100%;margin-top:10px" onclick="handleReset()">Обновить пароль</button>
-        </div>
+        <div class="field"><label>Телефон</label><input type="tel" name="phone" placeholder="+7 700 000 00 00" required></div>
+        <button type="button" class="outline" style="width:100%;margin-top:10px" onclick="requestPhoneCode(this)">Получить код</button>
+        <div class="field" style="margin-top:10px"><label>Одноразовый код</label><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></div>
+        <label style="display:flex;align-items:flex-start;gap:10px;margin:16px 0;font-size:13px;line-height:1.5"><input type="checkbox" name="legal_consent" value="2026-12-14" required style="width:18px;height:18px;flex:none;accent-color:#c5a36a"><span>Я принимаю <a href="/terms.html" target="_blank" rel="noopener" style="color:#c5a36a">правила использования</a> и даю согласие на обработку данных согласно <a href="/privacy.html" target="_blank" rel="noopener" style="color:#c5a36a">политике конфиденциальности</a>.</span></label>
+        <button type="submit" class="primary">Создать аккаунт</button>
+      </form>
+      <form id="formForgot" style="display:none" onsubmit="handleAuthSubmit(event, '/api/auth/login')">
+        <h2>Вход администратора</h2>
+        <div class="field"><label>Email</label><input type="email" name="email" required></div>
+        <div class="field"><label>Пароль</label><input type="password" name="password" required></div>
+        <button type="submit" class="primary">Войти</button>
       </form>
     </div>
   `;
@@ -152,40 +143,26 @@ async function handleAuthSubmit(e, url) {
   }
 }
 
-async function handleForgot(e) {
-  e.preventDefault();
+async function requestPhoneCode(button) {
+  const form = button.closest('form');
+  button.disabled = true;
   try {
-    const data = await Meken.api('/api/auth/forgot-password', {
-      method: 'POST',
-      body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries()))
-    });
+    const data = await Meken.api('/api/auth/phone/send', {method:'POST', body:JSON.stringify({phone:form.elements.phone.value})});
     toast(data.message);
-    document.getElementById('resetBox').style.display = 'block';
-    if (data.reset_token) document.getElementById('rToken').value = data.reset_token;
-  } catch (err) {
-    toast(err.message);
-  }
-}
-
-async function handleReset() {
-  try {
-    const data = await Meken.api('/api/auth/reset-password', {
-      method: 'POST',
-      body: JSON.stringify({
-        token: document.getElementById('rToken').value,
-        password: document.getElementById('rPass').value,
-        password_confirm: document.getElementById('rPassConf').value
-      })
-    });
-    toast(data.message);
-    switchAuthTab('login');
-  } catch (err) {
-    toast(err.message);
-  }
+    setTimeout(() => { button.disabled = false; }, 60000);
+  } catch (err) { toast(err.message); button.disabled = false; }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   ensureAuthModal();
+  const footer = document.querySelector('footer');
+  if (footer && !footer.querySelector('.legal-links')) {
+    const links = document.createElement('div');
+    links.className = 'wrap legal-links';
+    links.style.cssText = 'display:flex;flex-wrap:wrap;gap:20px;padding-top:16px;padding-bottom:16px;font-size:13px';
+    links.innerHTML = '<a style="color:#c5a36a" href="/terms.html">Правила использования</a><a style="color:#c5a36a" href="/privacy.html">Политика конфиденциальности</a>';
+    footer.appendChild(links);
+  }
 });
 function switchAuthTab(tab) {
   ['login', 'register', 'forgot'].forEach((t) => {

@@ -5,6 +5,12 @@
 <meta name="description" content="Подробная информация об объекте недвижимости MEKEN">
 <title>Объект недвижимости — MEKEN</title>
 <link rel="stylesheet" href="/assets/meken.css">
+<style>
+.property-contact .owner-phone-button {background:linear-gradient(135deg,#e4c58b,#b58b49);color:#17120c;border:1px solid #d8b678;box-shadow:0 0 18px #c5a36a40;margin-top:16px;width:100%}
+#ownerPhoneStatus {margin:12px 0 20px;overflow-wrap:anywhere}
+#ownerPhoneStatus a {color:#e4c58b;font-weight:bold}
+#ownerPhoneStatus .owner-copy {margin-top:10px;width:100%}
+</style>
 </head>
 <body>
 <header><div class="wrap brandline"><a class="brand" href="index.html" style="color:inherit;text-decoration:none">MEKEN<small>REAL ESTATE · KAZAKHSTAN</small></a><div id="headerAuthControls" class="header-auth-controls"></div></div><nav class="wrap nav" aria-label="Основная навигация"><a href="index.html">Главная</a><a href="catalog.html?deal=buy">Купить</a><a href="catalog.html?deal=rent">Арендовать</a><a href="districts.html">Районы</a><a href="about.html">О проекте</a><a href="contacts.html">Контакты</a></nav></header>
@@ -41,6 +47,40 @@ async function sendRequest(event) {
     document.getElementById('requestHeading').textContent = 'Сообщение по объекту';
   } catch (error) { toast(error.message); }
 }
+async function revealOwnerPhone(button) {
+  button.disabled = true;
+  const status = document.getElementById('ownerPhoneStatus');
+  status.textContent = 'Загрузка...';
+  try {
+    const result = await Meken.api(`/api/properties/${propertyId}/phone`);
+    const link = document.createElement(result.demo ? 'span' : 'a');
+    if (!result.demo) link.href = `tel:${result.phone}`;
+    link.textContent = result.phone.replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/, '+7 ($1) $2-$3-$4');
+    status.textContent = result.owner_name ? `${result.owner_name}: ` : '';
+    status.appendChild(link);
+    if (result.demo) status.appendChild(document.createTextNode(' (демо, без звонка)'));
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'outline owner-copy';
+    copy.textContent = 'Скопировать номер';
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(result.phone); copy.textContent = 'Номер скопирован'; }
+      catch { copy.textContent = 'Скопируйте номер вручную'; }
+    };
+    status.appendChild(copy);
+    button.hidden = true;
+  } catch (error) {
+    status.textContent = error.message;
+    button.disabled = false;
+  }
+}
+async function sendComplaint(event) {
+  event.preventDefault();
+  const form=event.currentTarget, button=form.querySelector('button[type="submit"]');
+  button.disabled=true;
+  try { const r=await Meken.api(`/api/properties/${propertyId}/complaints`,{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(form)))}); toast(r.message); form.reset(); form.closest('details').open=false; }
+  catch(e) {toast(e.message);} finally {button.disabled=false;}
+}
 async function loadProperty() {
   if (!Number.isInteger(propertyId) || propertyId < 1) { content.innerHTML='<p class="sub">Объект не найден.</p>'; return; }
   try {
@@ -62,9 +102,13 @@ async function loadProperty() {
           <h2>Об объекте</h2><p class="property-description">${safeText(p.description)}</p>
           <h2>Расположение</h2><p class="property-description">${safeText(p.address)}, ${safeText(p.city)}, Казахстан.</p>
           <div class="property-actions"><button class="primary" type="button" onclick="requestType('${p.deal_type}')">${action}</button><button class="outline" type="button" onclick="requestType('question')">Написать по объекту</button></div>
+          <details style="margin-top:24px"><summary style="cursor:pointer;color:#c5a36a">Пожаловаться на объявление</summary>
+          ${Meken.user ? `<form onsubmit="sendComplaint(event)" class="contact" style="margin-top:12px"><label>Причина</label><select name="reason" required><option value="fraud">Мошенничество</option><option value="incorrect">Неверная информация</option><option value="duplicate">Дубликат</option><option value="other">Другое</option></select><label>Комментарий</label><textarea name="comment" maxlength="1000" rows="3"></textarea><button class="outline" type="submit">Отправить жалобу</button></form>` : '<p>Для отправки жалобы <a href="/account.html">войдите в аккаунт</a>.</p>'}</details>
         </section>
         <aside class="contact property-contact" id="requestPanel">
           <div class="contact-badge">MEKEN · Прямой запрос</div>
+          <button class="primary owner-phone-button" type="button" onclick="revealOwnerPhone(this)">Показать телефон</button>
+          <p id="ownerPhoneStatus" aria-live="polite"></p>
           <h3 id="requestHeading">Сообщение по объекту</h3>
           <p>Оставьте контакты и сообщение. Заявка поступит в систему MEKEN.</p>
           <form onsubmit="sendRequest(event)">

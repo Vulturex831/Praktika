@@ -183,6 +183,7 @@
         </table>
       </div>
     </section>
+    <section class="panel"><h2>Жалобы на объявления</h2><div class="table-wrap"><table><thead><tr><th>Объект</th><th>Пользователь</th><th>Причина</th><th>Комментарий</th><th>Статус</th><th>Действия</th></tr></thead><tbody id="tComplaints"></tbody></table></div></section>
   </main>
 
   <div class="toast" id="toast"></div>
@@ -191,12 +192,27 @@
     const REQ_TYPE_LABEL = { create: 'Публикация', edit: 'Редактирование', delete: 'Удаление' };
     const REQ_STATUS_BADGE = { PENDING: 'warn', APPROVED: 'ok', REJECTED: 'bad' };
 
+    async function loadComplaints() {
+      const {complaints}=await Meken.api('/api/admin/complaints');
+      const tbody=document.getElementById('tComplaints'); tbody.replaceChildren();
+      const reasons={fraud:'Мошенничество',incorrect:'Неверная информация',duplicate:'Дубликат',other:'Другое'}, statuses={PENDING:'На рассмотрении',REJECTED:'Отклонена',RESOLVED:'Обработана'};
+      for(const c of complaints){
+        const tr=tbody.insertRow();
+        for(const value of [c.title||'Удалённый объект',c.first_name||'Удалённый пользователь',reasons[c.reason],c.comment,statuses[c.status]]) tr.insertCell().textContent=value||'—';
+        const cell=tr.insertCell();
+        if(c.status==='PENDING') for(const [action,label] of [['reject','Отклонить'],['archive','Снять с публикации']]) {
+          const b=document.createElement('button'); b.className='outline'; b.textContent=label; cell.appendChild(b);
+          b.onclick=async()=>{if(!confirm(label+'?'))return; b.disabled=true; try{const r=await Meken.api(`/api/admin/complaints/${c.id}`,{method:'PATCH',body:JSON.stringify({action})});toast(r.message);await refreshAll();}catch(e){toast(e.message);}finally{b.disabled=false;}};
+        }
+      }
+      if(!complaints.length){const cell=tbody.insertRow().insertCell();cell.colSpan=6;cell.textContent='Жалоб пока нет';}
+    }
     async function refreshAll() {
       const { stats } = await Meken.api('/api/admin/stats');
       document.getElementById('sUsers').textContent = stats.usersCount;
       document.getElementById('sProps').textContent = stats.propertiesCount;
       document.getElementById('sApps').textContent = stats.applicationsCount;
-      await Promise.all([loadPropRequests(), loadProps(), loadUsers(), loadApps()]);
+      await Promise.all([loadPropRequests(), loadProps(), loadUsers(), loadApps(), loadComplaints()]);
     }
 
     async function loadPropRequests() {

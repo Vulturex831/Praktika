@@ -119,42 +119,8 @@ app.get(['/admin', '/admin.html'], async (req, res) => {
 
 app.use('/uploads', express.static(uploadDir));
 app.use(express.static(frontendDir));
-app.post(
-  '/api/auth/register',
-  authLimiter,
-  [
-    body('first_name').trim().isLength({ min: 2 }).withMessage('Укажите имя'),
-    body('last_name').trim().isLength({ min: 2 }).withMessage('Укажите фамилию'),
-    body('email').isEmail().withMessage('Некорректный email'),
-    body('phone').trim().isLength({ min: 7 }).withMessage('Некорректный телефон'),
-    body('password')
-      .isLength({ min: 8 }).withMessage('Пароль от 8 символов')
-      .matches(/[A-ZА-Я]/).withMessage('Добавьте заглавную букву в пароль')
-      .matches(/\d/).withMessage('Добавьте цифру в пароль'),
-    body('password_confirm').notEmpty().withMessage('Подтвердите пароль')
-  ],
-  validate,
-  async (req, res) => {
-    const { first_name, last_name, email, phone, password, password_confirm } = req.body;
-    if (password !== password_confirm) {
-      return res.status(400).json({ error: 'Пароли не совпадают' });
-    }
-    const emailNorm = email.trim().toLowerCase();
-    const exists = await pool.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
-    if (exists.rows.length) {
-      return res.status(409).json({ error: 'Этот email уже зарегистрирован' });
-    }
-    const hash = await bcrypt.hash(password, 12);
-    const { rows } = await pool.query(
-      `INSERT INTO users (first_name, last_name, email, phone, password_hash, role, status)
-       VALUES ($1, $2, $3, $4, $5, 'USER', 'ACTIVE')
-       RETURNING id, first_name, last_name, email, phone, role, status, created_at`,
-      [first_name.trim(), last_name.trim(), emailNorm, phone.trim(), hash]
-    );
-    setAuthCookie(res, rows[0]);
-    res.status(201).json({ message: 'Регистрация выполнена', user: rows[0] });
-  }
-);
+const { installPhoneAuth } = require('./sms');
+installPhoneAuth(app, pool, authLimiter, setAuthCookie, JWT_SECRET);
 
 app.post(
   '/api/auth/login',
@@ -168,7 +134,7 @@ app.post(
     const emailNorm = req.body.email.trim().toLowerCase();
     const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [emailNorm]);
     const user = rows[0];
-    if (!user || !(await bcrypt.compare(req.body.password, user.password_hash))) {
+    if (!user || user.role !== 'ADMIN' || !(await bcrypt.compare(req.body.password, user.password_hash))) {
       return res.status(401).json({ error: 'Неверный email или пароль' });
     }
     if (user.status !== 'ACTIVE') {
@@ -197,50 +163,16 @@ app.get('/api/auth/me', attachUser, (req, res) => {
   res.json({ user: req.user || null });
 });
 
-app.post('/api/auth/forgot-password', authLimiter, [body('email').isEmail()], validate, async (req, res) => {
-  const emailNorm = req.body.email.trim().toLowerCase();
-  const { rows } = await pool.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
-  const msg = 'Если email найден, код восстановления сформирован.';
-  if (!rows.length) return res.json({ message: msg });
-
-  const rawToken = crypto.randomBytes(16).toString('hex');
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-  await pool.query(
-    `UPDATE users SET reset_token_hash = $1, reset_token_expires = NOW() + INTERVAL '1 hour' WHERE id = $2`,
-    [tokenHash, rows[0].id]
-  );
-  res.json({ message: msg, ...(process.env.NODE_ENV !== 'production' ? { reset_token: rawToken } : {}) });
-});
-
-app.post('/api/auth/reset-password', authLimiter, async (req, res) => {
-  const { token, password, password_confirm } = req.body;
-  if (!token || !password || password.length < 8 || password !== password_confirm) {
-    return res.status(400).json({ error: 'Проверьте токен и совпадение нового пароля (от 8 символов)' });
-  }
-  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  const { rows } = await pool.query(
-    'SELECT id FROM users WHERE reset_token_hash = $1 AND reset_token_expires > NOW()',
-    [tokenHash]
-  );
-  if (!rows.length) return res.status(400).json({ error: 'Код недействителен или истёк' });
-
-  const hash = await bcrypt.hash(password, 12);
-  await pool.query(
-    'UPDATE users SET password_hash = $1, reset_token_hash = NULL, reset_token_expires = NULL WHERE id = $2',
-    [hash, rows[0].id]
-  );
-  res.json({ message: 'Пароль обновлён' });
-});
 app.patch('/api/users/profile', requireAuth, async (req, res) => {
   const { first_name, last_name, phone } = req.body;
   const { rows } = await pool.query(
     `UPDATE users
      SET first_name = COALESCE(NULLIF($1, ''), first_name),
          last_name = COALESCE(NULLIF($2, ''), last_name),
-         phone = COALESCE(NULLIF($3, ''), phone)
-     WHERE id = $4
+         phone = phone
+     WHERE id = $3
      RETURNING id, first_name, last_name, email, phone, role, status`,
-    [first_name?.trim(), last_name?.trim(), phone?.trim(), req.user.id]
+    [first_name?.trim(), last_name?.trim(), req.user.id]
   );
   res.json({ message: 'Профиль обновлён', user: rows[0] });
 });
@@ -258,6 +190,29 @@ app.post('/api/users/change-password', requireAuth, async (req, res) => {
   await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, req.user.id]);
   res.json({ message: 'Пароль изменён' });
 });
+const phoneRevealLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: { error: 'Слишком много запросов телефона. Попробуйте позже.' }
+});
+
+app.get('/api/properties/:id/phone', phoneRevealLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Некорректный номер объекта' });
+  const { rows } = await pool.query(
+    `SELECT u.phone, u.first_name, d.phone AS demo_phone, d.owner_name AS demo_name FROM properties p
+     LEFT JOIN users u ON u.id = p.created_by AND u.status = 'ACTIVE' AND u.role = 'USER'
+     LEFT JOIN demo_property_contacts d ON d.property_id = p.id AND p.created_by IS NULL
+     WHERE p.id = $1 AND p.status = 'PUBLISHED'`, [id]
+  );
+  if (!rows.length) return res.status(404).json({ error: 'Объект недоступен' });
+  const demo = !rows[0].phone && !!rows[0].demo_phone && process.env.NODE_ENV !== 'production' && process.env.SMS_PROVIDER === 'mock';
+  const phone = String(rows[0].phone || (demo ? rows[0].demo_phone : '') || '').replace(/[\s()-]/g, '');
+  if (!/^\+?[0-9]{7,15}$/.test(phone)) return res.status(404).json({ error: 'Телефон собственника не указан. Оставьте заявку по объекту.' });
+  res.json({ phone, owner_name: demo ? rows[0].demo_name : rows[0].first_name, demo });
+});
+
 app.get('/api/properties/:id', attachUser, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: 'Некорректный номер объекта' });
@@ -768,6 +723,35 @@ app.patch('/api/admin/applications/:id/status', requireAuth, requireAdmin, async
 app.delete('/api/admin/applications/:id', requireAuth, requireAdmin, async (req, res) => {
   await pool.query('DELETE FROM applications WHERE id = $1', [Number(req.params.id)]);
   res.json({ message: 'Заявка удалена' });
+});
+
+app.post('/api/properties/:id/complaints', requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  const { reason, comment = '' } = req.body;
+  if (!Number.isSafeInteger(id) || id < 1 || !['fraud','incorrect','duplicate','other'].includes(reason) || typeof comment !== 'string' || comment.length > 1000 || (reason === 'other' && !comment.trim())) return res.status(400).json({error:'Проверьте причину и комментарий'});
+  const result = await pool.query(`INSERT INTO complaints(property_id,user_id,reason,comment) SELECT id,$2,$3,$4 FROM properties WHERE id=$1 AND status='PUBLISHED' ON CONFLICT DO NOTHING RETURNING id`, [id,req.user.id,reason,comment.trim()]);
+  if (!result.rowCount) return res.status(409).json({error:'Объект недоступен или жалоба уже ожидает рассмотрения'});
+  res.status(201).json({message:'Жалоба отправлена'});
+});
+app.get('/api/admin/complaints', requireAuth, requireAdmin, async (_req,res) => {
+  const {rows} = await pool.query(`SELECT c.*, p.title, u.first_name FROM complaints c LEFT JOIN properties p ON p.id=c.property_id LEFT JOIN users u ON u.id=c.user_id ORDER BY (c.status='PENDING') DESC,c.id DESC LIMIT 500`);
+  res.json({complaints:rows});
+});
+app.patch('/api/admin/complaints/:id', requireAuth, requireAdmin, async (req,res) => {
+  const id=Number(req.params.id), action=req.body.action;
+  if (!Number.isSafeInteger(id) || id<1 || !['reject','archive'].includes(action)) return res.status(400).json({error:'Некорректное действие'});
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const {rows}=await client.query("SELECT * FROM complaints WHERE id=$1 AND status='PENDING' FOR UPDATE",[id]);
+    if (!rows.length) { await client.query('ROLLBACK'); return res.status(409).json({error:'Жалоба уже обработана или отсутствует'}); }
+    if (action==='archive') {
+      const r=await client.query("UPDATE properties SET status='ARCHIVED',updated_at=now() WHERE id=$1",[rows[0].property_id]);
+      if (!r.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({error:'Объект удалён; отклоните жалобу'}); }
+    }
+    await client.query('UPDATE complaints SET status=$1,reviewed_at=now(),reviewed_by=$2 WHERE id=$3',[action==='archive'?'RESOLVED':'REJECTED',req.user.id,id]);
+    await client.query('COMMIT'); res.json({message:'Жалоба обработана'});
+  } catch(e) { await client.query('ROLLBACK'); throw e; } finally {client.release();}
 });
 
 app.use((err, _req, res, _next) => {
