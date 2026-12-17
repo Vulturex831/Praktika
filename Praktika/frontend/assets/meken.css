@@ -190,3 +190,14 @@ button:active{transform:scale(.97)}
 .brand small {
   color: #c3bdb5;
 }
+.card{position:relative}.card-title-link:after,.district-link:after{content:"";position:absolute;inset:0;z-index:2}
+.card-img .fav{z-index:3}.card:focus-within,.feature:focus-within{outline:1px solid var(--gold)}
+.feature{position:relative}.request-info{line-height:1.8;white-space:normal;overflow-wrap:anywhere;max-width:560px}
+.request-info summary,summary{cursor:pointer;color:var(--gold)}
+.modal-box{max-height:94vh;overflow:auto}
+#districtSelect,.panel select{background:#191818;color:#eee;border:1px solid #625443;padding:10px}
+#viewer{background:#151414;color:white;border:1px solid #957953;max-width:94vw}
+#viewer::backdrop{background:#000d}#viewer img{display:block;width:min(80vw,980px);height:68vh;object-fit:contain}
+#viewer div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.property-gallery .property-photo{cursor:zoom-in;border:0;padding:0;background:#161515}
+[hidden]{display:none!important}

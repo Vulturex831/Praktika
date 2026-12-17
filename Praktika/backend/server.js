@@ -119,22 +119,44 @@ app.get(['/admin', '/admin.html'], async (req, res) => {
 
 app.use('/uploads', express.static(uploadDir));
 app.use(express.static(frontendDir));
-const { installPhoneAuth } = require('./sms');
-installPhoneAuth(app, pool, authLimiter, setAuthCookie, JWT_SECRET);
+app.post('/api/auth/register', authLimiter, [
+  body('first_name').isString().trim().isLength({ min: 2, max: 100 }).withMessage('Укажите имя'),
+  body('last_name').isString().trim().isLength({ min: 2, max: 100 }).withMessage('Укажите фамилию'),
+  body('email').isString().trim().isEmail().isLength({ max: 255 }).withMessage('Введите корректный email'),
+  body('password').isString().isLength({ min: 8 }).custom(v => Buffer.byteLength(v, 'utf8') <= 72).withMessage('Пароль: от 8 символов до 72 байт'),
+  body('password_confirm').custom((v, { req }) => v === req.body.password).withMessage('Пароли не совпадают'),
+  body('legal_consent').equals('2026-12-14').withMessage('Примите правила и политику конфиденциальности')
+], validate, async (req, res) => {
+  const { first_name, last_name, email, password, legal_consent } = req.body;
+  const hash = await bcrypt.hash(password, 12);
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO users (first_name, last_name, email, phone, password_hash, role, legal_accepted_at, legal_version)
+       VALUES ($1, $2, $3, '', $4, $6, NOW(), $5)
+       RETURNING id, first_name, last_name, email, phone, role, status`,
+      [first_name, last_name, email.toLowerCase(), hash, legal_consent, req.body.role === 'SELLER' ? 'SELLER' : 'BUYER']
+    );
+    setAuthCookie(res, rows[0]);
+    res.status(201).json({ message: 'Аккаунт создан', user: rows[0] });
+  } catch (error) {
+    if (error.code === '23505') return res.status(409).json({ error: 'Email уже зарегистрирован' });
+    throw error;
+  }
+});
 
 app.post(
   '/api/auth/login',
   authLimiter,
   [
-    body('email').isEmail().withMessage('Введите корректный email'),
-    body('password').notEmpty().withMessage('Введите пароль')
+    body('email').isString().trim().isEmail().withMessage('Введите корректный email'),
+    body('password').isString().notEmpty().withMessage('Введите пароль')
   ],
   validate,
   async (req, res) => {
     const emailNorm = req.body.email.trim().toLowerCase();
     const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [emailNorm]);
     const user = rows[0];
-    if (!user || user.role !== 'ADMIN' || !(await bcrypt.compare(req.body.password, user.password_hash))) {
+    if (!user || !(await bcrypt.compare(req.body.password, user.password_hash))) {
       return res.status(401).json({ error: 'Неверный email или пароль' });
     }
     if (user.status !== 'ACTIVE') {
@@ -165,14 +187,15 @@ app.get('/api/auth/me', attachUser, (req, res) => {
 
 app.patch('/api/users/profile', requireAuth, async (req, res) => {
   const { first_name, last_name, phone } = req.body;
+  if (phone !== undefined && (typeof phone !== 'string' || (phone.trim() && !/^\+?[0-9]{7,15}$/.test(phone.trim())))) return res.status(400).json({ error: 'Некорректный телефон' });
   const { rows } = await pool.query(
     `UPDATE users
      SET first_name = COALESCE(NULLIF($1, ''), first_name),
          last_name = COALESCE(NULLIF($2, ''), last_name),
-         phone = phone
+         phone = COALESCE($4, phone)
      WHERE id = $3
      RETURNING id, first_name, last_name, email, phone, role, status`,
-    [first_name?.trim(), last_name?.trim(), req.user.id]
+    [first_name?.trim(), last_name?.trim(), req.user.id, phone === undefined ? null : phone.trim()]
   );
   res.json({ message: 'Профиль обновлён', user: rows[0] });
 });
@@ -201,8 +224,10 @@ app.get('/api/properties/:id/phone', phoneRevealLimiter, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Некорректный номер объекта' });
   const { rows } = await pool.query(
-    `SELECT u.phone, u.first_name, d.phone AS demo_phone, d.owner_name AS demo_name FROM properties p
-     LEFT JOIN users u ON u.id = p.created_by AND u.status = 'ACTIVE' AND u.role = 'USER'
+    `SELECT COALESCE((SELECT NULLIF(pr.contact_phone,'') FROM property_requests pr
+       WHERE pr.property_id=p.id AND pr.user_id=u.id AND pr.status='APPROVED'
+       ORDER BY pr.updated_at DESC LIMIT 1),u.phone) AS phone, u.first_name, d.phone AS demo_phone, d.owner_name AS demo_name FROM properties p
+     LEFT JOIN users u ON u.id = p.created_by AND u.status = 'ACTIVE' AND u.role IN ('BUYER','SELLER')
      LEFT JOIN demo_property_contacts d ON d.property_id = p.id AND p.created_by IS NULL
      WHERE p.id = $1 AND p.status = 'PUBLISHED'`, [id]
   );
@@ -232,6 +257,10 @@ app.get('/api/properties/:id', attachUser, async (req, res) => {
 app.get('/api/properties', attachUser, async (req, res) => {
   const params = [];
   const conds = [`status = 'PUBLISHED'`];
+  if(req.query.district){
+    params.push(String(req.query.district).trim());
+    conds.push(`lower(trim(split_part(address, ',', 1)))=lower($${params.length})`);
+  }
   if (req.query.deal && ['buy', 'rent', 'daily'].includes(req.query.deal)) {
     params.push(req.query.deal);
     conds.push(`deal_type = $${params.length}`);
@@ -251,7 +280,7 @@ app.get('/api/properties', attachUser, async (req, res) => {
 app.get('/api/favorites', requireAuth, async (req, res) => {
   const { rows } = await pool.query(
     `SELECT p.* FROM favorites f JOIN properties p ON p.id = f.property_id
-     WHERE f.user_id = $1 ORDER BY f.created_at DESC`,
+     WHERE f.user_id = $1 AND p.status='PUBLISHED' ORDER BY f.created_at DESC`,
     [req.user.id]
   );
   res.json({ favorites: rows });
@@ -320,6 +349,37 @@ app.get('/api/admin/stats', requireAuth, requireAdmin, async (_req, res) => {
   res.json({ stats: { usersCount: u.rows[0].c, propertiesCount: p.rows[0].c, applicationsCount: a.rows[0].c } });
 });
 
+app.post('/api/become-seller', requireAuth, async (req,res)=>{
+  const result=await pool.query("UPDATE users SET role='SELLER' WHERE id=$1 AND role='BUYER'",[req.user.id]);
+  if (!result.rowCount) return res.status(409).json({error:'Обновите страницу'});
+  res.json({message:'Кабинет продавца открыт'});
+});
+
+app.get('/api/incoming', requireAuth, async(req,res)=>{
+  if (!['SELLER','ADMIN'].includes(req.user.role)) return res.sendStatus(403);
+  const {rows}=await pool.query(`SELECT a.*,p.title AS property_title FROM applications a
+    JOIN properties p ON p.id=a.property_id WHERE p.created_by=$1 ORDER BY a.created_at DESC`,[req.user.id]);
+  res.json({applications:rows});
+});
+
+app.post('/api/contacts',rateLimit({windowMs:600000,max:20}),[
+ body('name').isString().trim().isLength({min:2,max:150}).withMessage('Проверьте имя'),
+ body('email').isString().trim().isEmail().isLength({max:255}).withMessage('Проверьте email'),
+ body('message').isString().trim().isLength({min:1,max:4000}).withMessage('Введите сообщение до 4000 символов')
+],validate,async(req,res)=>{
+ const {name,email,message}=req.body;
+ await pool.query('INSERT INTO contact_messages(name,email,message) VALUES ($1,$2,$3)',[name,email,message]);
+ res.status(201).json({message:'Сообщение передано администратору'});
+});
+app.get('/api/admin/contacts',requireAuth,requireAdmin,async(req,res)=>{
+ const {rows}=await pool.query('SELECT * FROM contact_messages ORDER BY processed,id DESC');
+ res.json({messages:rows});
+});
+app.patch('/api/admin/contacts/:id',requireAuth,requireAdmin,async(req,res)=>{
+ await pool.query('UPDATE contact_messages SET processed=NOT processed WHERE id=$1',[req.params.id]);
+ res.json({message:'Статус изменён'});
+});
+
 app.get('/api/my/properties', requireAuth, async (req, res) => {
   const { rows } = await pool.query(
     `SELECT * FROM properties WHERE created_by = $1 ORDER BY created_at DESC`,
@@ -340,7 +400,11 @@ app.get('/api/property-requests/my', requireAuth, async (req, res) => {
   res.json({ requests: rows });
 });
 
-app.post('/api/property-requests', requireAuth, upload.array('images', 8), async (req, res) => {
+function fullAddress(data, fallback=''){
+  const street=String(data.address ?? fallback).trim();
+  return data.district ? data.district + ', ' + street.replace(/^[^,]+ район,\s*/i,'') : street;
+}
+app.post('/api/property-requests', requireAuth, (req,res,next)=>req.user.role==='BUYER' ? res.status(403).json({error:'Откройте кабинет продавца'}) : next(), upload.array('images', 8), async (req, res) => {
   const requestType = ['create', 'edit', 'delete'].includes(req.body.request_type)
     ? req.body.request_type
     : 'create';
@@ -396,7 +460,7 @@ app.post('/api/property-requests', requireAuth, upload.array('images', 8), async
 
   const title = (req.body.title ?? existingProp?.title ?? '').trim();
   const description = (req.body.description ?? existingProp?.description ?? '').trim();
-  const address = (req.body.address ?? existingProp?.address ?? '').trim();
+  const address = fullAddress(req.body,existingProp?.address);
   const city = (req.body.city || existingProp?.city || 'Алматы').trim();
   const propertyType = (req.body.property_type || existingProp?.property_type || 'Квартира').trim();
   const dealType = ['buy', 'rent', 'daily'].includes(req.body.deal_type)
@@ -603,7 +667,7 @@ app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
     params.push(`%${req.query.search}%`);
     conds.push(`(first_name ILIKE $${params.length} OR last_name ILIKE $${params.length} OR email ILIKE $${params.length} OR phone ILIKE $${params.length})`);
   }
-  if (req.query.role && ['USER', 'ADMIN'].includes(req.query.role)) {
+  if (req.query.role && ['BUYER', 'SELLER', 'ADMIN'].includes(req.query.role)) {
     params.push(req.query.role);
     conds.push(`role = $${params.length}`);
   }
@@ -618,7 +682,7 @@ app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
 app.patch('/api/admin/users/:id', requireAuth, requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   const { role, status } = req.body;
-  if (role !== undefined && !['USER', 'ADMIN'].includes(role)) {
+  if (role !== undefined && !['BUYER', 'SELLER', 'ADMIN'].includes(role)) {
     return res.status(400).json({ error: 'Некорректная роль' });
   }
   if (status !== undefined && !['ACTIVE', 'BLOCKED'].includes(status)) {
@@ -658,7 +722,7 @@ app.post('/api/admin/properties', requireAuth, requireAdmin, upload.array('image
       req.body.title,
       req.body.description,
       Number(req.body.price),
-      req.body.address,
+      fullAddress(req.body),
       req.body.city || 'Алматы',
       req.body.property_type || 'Квартира',
       req.body.deal_type || 'buy',
@@ -675,6 +739,7 @@ app.post('/api/admin/properties', requireAuth, requireAdmin, upload.array('image
 app.patch('/api/admin/properties/:id', requireAuth, requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   const { title, price, address, status } = req.body;
+  if(status && !['PUBLISHED','DRAFT','RESERVED','SOLD','ARCHIVED'].includes(status)) return res.status(400).json({error:'Неверный статус'});
   const { rows } = await pool.query(
     `UPDATE properties
      SET title = COALESCE($1, title),

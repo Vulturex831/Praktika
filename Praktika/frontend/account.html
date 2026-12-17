@@ -126,8 +126,8 @@
               <div class="field"><label>Фамилия</label><input id="fLast" name="last_name" required></div>
             </div>
             <div class="field" style="margin-top:10px"><label>Email</label><input id="fEmail" disabled></div>
-            <div class="field" style="margin-top:10px"><label>Телефон</label><input id="fPhone" name="phone" readonly></div>
-            <div style="margin-top:10px"><span class="badge" id="fRole">Роль: USER</span></div>
+            <div class="field" style="margin-top:10px"><label>Телефон</label><input id="fPhone" name="phone" type="tel" placeholder="Необязательно"></div>
+            <div style="margin-top:10px"><span class="badge" id="fRole"></span></div>
             <button type="submit" class="primary" style="margin-top:14px">Сохранить изменения</button>
           </form>
         </section>
@@ -143,6 +143,7 @@
         </section>
       </div>
 
+      <section id="inbox" class="panel"><h2>Заявки по моим объектам</h2><div id="incoming"></div></section>
       <section class="panel" id="publish">
         <div class="eyebrow">Публикация и редактирование</div>
         <h2 id="reqFormTitle" style="font:20px var(--serif);font-weight:400;margin:4px 0 12px">Разместить объект на модерацию</h2>
@@ -174,7 +175,7 @@
             </div>
             <div class="field"><label>Цена (₸) *</label><input name="price" id="prPrice" type="number" min="0" step="1" placeholder="65000000" required></div>
             <div class="field"><label>Город *</label><input name="city" id="prCity" value="Алматы" required></div>
-            <div class="field"><label>Район и адрес *</label><input name="address" id="prAddress" placeholder="Бостандыкский район, пр. Аль-Фараби, 77" required minlength="3"></div>
+            <div class="field"><label>Район</label><select id="districtField" name="district" required><option value="">Выберите район</option><option>Медеуский район</option><option>Бостандыкский район</option><option>Алмалинский район</option><option>Ауэзовский район</option><option>Наурызбайский район</option><option>Алатауский район</option><option>Жетысуский район</option><option>Турксибский район</option></select></div><div class="field"><label>Адрес *</label><input name="address" id="prAddress" placeholder="пр. Аль-Фараби, 77" required minlength="3"></div>
             <div class="field"><label>Комнат *</label><input name="rooms" id="prRooms" type="number" min="0" value="2" required></div>
             <div class="field"><label>Площадь (м²) *</label><input name="area" id="prArea" type="number" min="1" step="0.1" placeholder="72.5" required></div>
             <div class="field"><label>Контактный телефон *</label><input name="contact_phone" id="prPhone" placeholder="+7 777 000 00 00" required></div>
@@ -259,8 +260,24 @@
       document.getElementById('fLast').value = Meken.user.last_name;
       document.getElementById('fEmail').value = Meken.user.email;
       document.getElementById('fPhone').value = Meken.user.phone;
-      document.getElementById('passwordPanel').style.display = Meken.user.role === 'ADMIN' ? '' : 'none';
-      document.getElementById('fRole').textContent = `Роль: ${Meken.user.role}`;
+      document.getElementById('passwordPanel').style.display = '';
+      const buyer=Meken.user.role==='BUYER';
+      document.getElementById('fRole').textContent=roles[Meken.user.role];
+      document.getElementById('uHeading').textContent=(buyer?'Кабинет покупателя':Meken.user.role==='SELLER'?'Кабинет продавца':'Администратор')+' · '+Meken.user.first_name;
+      for(let node=document.getElementById('inbox');node && !node.querySelector('#favGrid');node=node.nextElementSibling)node.hidden=buyer;
+      const publishLink=document.querySelector('a[href="#publish"]');
+      if(buyer){
+        publishLink.textContent='Стать продавцом';
+        publishLink.onclick=async e=>{
+          e.preventDefault();
+          try{await Meken.api('/api/become-seller',{method:'POST'});location.replace('/account.html#publish');location.reload()}catch(err){toast(err.message)}
+        };
+        if(location.hash==='#publish')toast('Чтобы разместить объект, нажмите «Стать продавцом»');
+      }else{
+        const data=await Meken.api('/api/incoming');
+        document.getElementById('incoming').innerHTML=data.applications.map(a=>`<p>${esc(a.property_title)} · ${esc(a.name)} · ${esc(appStates[a.status])}</p>${requestDetails(a)}`).join('')||'Заявок пока нет';
+        if(location.hash==='#publish')document.getElementById('publish').scrollIntoView();
+      }
       if (!document.getElementById('prPhone').value) {
         document.getElementById('prPhone').value = Meken.user.phone || '';
       }
@@ -280,7 +297,7 @@
               <td><a href="/property.html?id=${p.id}" style="color:var(--text)">${esc(p.title)}</a></td>
               <td>${esc(p.city)} · ${esc(p.address)}</td>
               <td>${Number(p.price).toLocaleString('ru-RU')} ₸</td>
-              <td><span class="badge ok">${esc(p.status)}</span></td>
+              <td><span class="badge ok">${esc(propStates[p.status])}</span></td>
               <td style="display:flex;gap:6px;flex-wrap:wrap">
                 <button type="button" class="outline" onclick="startEditProperty(${p.id})">Редактировать</button>
                 <button type="button" class="outline" onclick="requestDeleteProperty(${p.id})">Удалить</button>
@@ -306,11 +323,11 @@
 
       document.getElementById('favGrid').innerHTML = favData.favorites.length
         ? favData.favorites.map((p) => {
-            const img = (Array.isArray(p.images) && p.images[0]) || 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=80';
+            const img = (Array.isArray(p.images) && p.images[0]) || '/assets/demo/photo-1600607687939-ce8a6c25118c.jpg';
             return `
               <article class="card">
                 <div class="card-img"><img src="${esc(img)}" alt=""><button type="button" class="fav on" onclick="unfav(${p.id})">♥</button></div>
-                <div class="card-body"><div class="card-price">${Number(p.price).toLocaleString('ru-RU')} ₸</div><div class="card-title">${esc(p.title)}</div><div class="address">${esc(p.city)} · ${esc(p.address)}</div></div>
+                <div class="card-body"><div class="card-price">${Number(p.price).toLocaleString('ru-RU')} ₸</div><a class="card-title card-title-link" href="property.html?id=${p.id}">${esc(p.title)}</a><div class="address">${esc(p.city)} · ${esc(p.address)}</div></div>
               </article>`;
           }).join('')
         : `<p class="sub">Список избранного пуст.</p>`;
@@ -318,7 +335,7 @@
       document.getElementById('appsBody').innerHTML = appData.applications.length
         ? appData.applications.map((a) => {
             const [label, cls] = STATUS_UI[a.status] || [a.status, ''];
-            return `<tr><td>${new Date(a.created_at).toLocaleDateString('ru-RU')}</td><td>${esc(a.property_title || 'Объект')}</td><td>${esc(a.phone)}</td><td>${esc(a.message || '—')}</td><td><span class="badge ${cls}">${label}</span></td></tr>`;
+            return `<tr><td>${new Date(a.created_at).toLocaleDateString('ru-RU')}</td><td>${esc(a.property_title || 'Объект')}</td><td>${esc(a.phone)}</td><td>${requestDetails(a)}</td><td><span class="badge ${cls}">${label}</span></td></tr>`;
           }).join('')
         : `<tr><td colspan="5" class="sub">Заявок пока нет.</td></tr>`;
     }
@@ -334,7 +351,9 @@
       document.getElementById('prDealType').value = prop.deal_type || 'buy';
       document.getElementById('prPrice').value = prop.price ?? '';
       document.getElementById('prCity').value = prop.city || 'Алматы';
-      document.getElementById('prAddress').value = prop.address || '';
+      const parts=prop.address.split(/,\s*/);
+      document.getElementById('districtField').value=parts[0];
+      document.getElementById('prAddress').value = document.getElementById('districtField').value?parts.slice(1).join(', '):prop.address;
       document.getElementById('prRooms').value = prop.rooms ?? 1;
       document.getElementById('prArea').value = prop.area ?? '';
       document.getElementById('prDesc').value = prop.description || '';

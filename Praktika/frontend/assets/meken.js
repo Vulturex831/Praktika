@@ -81,31 +81,23 @@ function ensureAuthModal() {
       <div class="auth-tabs">
         <button type="button" class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Вход</button>
         <button type="button" class="auth-tab" id="tabRegister" onclick="switchAuthTab('register')">Регистрация</button>
-        <button type="button" class="auth-tab" id="tabForgot" onclick="switchAuthTab('forgot')">Админ</button>
       </div>
 
-      <form id="formLogin" onsubmit="handleAuthSubmit(event, '/api/auth/phone/login')">
+      <form id="formLogin" onsubmit="handleAuthSubmit(event, '/api/auth/login')">
         <h2>Вход в MEKEN</h2>
-        <div class="field"><label>Телефон</label><input type="tel" name="phone" placeholder="+7 700 000 00 00" required></div>
-        <button type="button" class="outline" style="width:100%;margin-top:10px" onclick="requestPhoneCode(this)">Получить код</button>
-        <div class="field" style="margin-top:10px"><label>Одноразовый код</label><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></div>
+        <div class="field"><label>Email</label><input type="email" name="email" autocomplete="email" required></div>
+        <div class="field"><label>Пароль</label><input type="password" name="password" autocomplete="current-password" required></div>
         <button type="submit" class="primary">Войти</button>
       </form>
-      <form id="formRegister" style="display:none" onsubmit="handleAuthSubmit(event, '/api/auth/phone/register')">
+      <form id="formRegister" style="display:none" onsubmit="handleAuthSubmit(event, '/api/auth/register')">
         <h2>Регистрация</h2>
+<label>Тип аккаунта<select name="role"><option value="BUYER">Покупатель</option><option value="SELLER">Продавец</option></select></label>
         <div class="grid-2"><div class="field"><label>Имя</label><input name="first_name" required minlength="2" maxlength="100"></div><div class="field"><label>Фамилия</label><input name="last_name" required minlength="2" maxlength="100"></div></div>
         <div class="field"><label>Email</label><input type="email" name="email" required></div>
-        <div class="field"><label>Телефон</label><input type="tel" name="phone" placeholder="+7 700 000 00 00" required></div>
-        <button type="button" class="outline" style="width:100%;margin-top:10px" onclick="requestPhoneCode(this)">Получить код</button>
-        <div class="field" style="margin-top:10px"><label>Одноразовый код</label><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></div>
+        <div class="field"><label>Пароль</label><input type="password" name="password" autocomplete="new-password" minlength="8" required></div>
+        <div class="field"><label>Повторите пароль</label><input type="password" name="password_confirm" autocomplete="new-password" minlength="8" required></div>
         <label style="display:flex;align-items:flex-start;gap:10px;margin:16px 0;font-size:13px;line-height:1.5"><input type="checkbox" name="legal_consent" value="2026-12-14" required style="width:18px;height:18px;flex:none;accent-color:#c5a36a"><span>Я принимаю <a href="/terms.html" target="_blank" rel="noopener" style="color:#c5a36a">правила использования</a> и даю согласие на обработку данных согласно <a href="/privacy.html" target="_blank" rel="noopener" style="color:#c5a36a">политике конфиденциальности</a>.</span></label>
         <button type="submit" class="primary">Создать аккаунт</button>
-      </form>
-      <form id="formForgot" style="display:none" onsubmit="handleAuthSubmit(event, '/api/auth/login')">
-        <h2>Вход администратора</h2>
-        <div class="field"><label>Email</label><input type="email" name="email" required></div>
-        <div class="field"><label>Пароль</label><input type="password" name="password" required></div>
-        <button type="submit" class="primary">Войти</button>
       </form>
     </div>
   `;
@@ -119,7 +111,7 @@ function openAuthModal(tab = 'login') {
 }
 function closeAuthModal() { document.getElementById('authModal')?.classList.remove('show'); }
 function switchAuthTab(tab) {
-  ['login', 'register', 'forgot'].forEach((t) => {
+  ['login', 'register'].forEach((t) => {
     const cap = t[0].toUpperCase() + t.slice(1);
     document.getElementById(`tab${cap}`).classList.toggle('active', t === tab);
     document.getElementById(`form${cap}`).style.display = t === tab ? 'block' : 'none';
@@ -143,15 +135,6 @@ async function handleAuthSubmit(e, url) {
   }
 }
 
-async function requestPhoneCode(button) {
-  const form = button.closest('form');
-  button.disabled = true;
-  try {
-    const data = await Meken.api('/api/auth/phone/send', {method:'POST', body:JSON.stringify({phone:form.elements.phone.value})});
-    toast(data.message);
-    setTimeout(() => { button.disabled = false; }, 60000);
-  } catch (err) { toast(err.message); button.disabled = false; }
-}
 
 document.addEventListener('DOMContentLoaded', () => {
   ensureAuthModal();
@@ -165,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 function switchAuthTab(tab) {
-  ['login', 'register', 'forgot'].forEach((t) => {
+  ['login', 'register'].forEach((t) => {
     const cap = t[0].toUpperCase() + t.slice(1);
     const tabEl = document.getElementById(`tab${cap}`);
     const formEl = document.getElementById(`form${cap}`);
@@ -178,4 +161,17 @@ function switchAuthTab(tab) {
       formEl.style.display = isActive ? 'block' : 'none';
     }
   });
+}
+const roles={BUYER:'Покупатель',SELLER:'Продавец',ADMIN:'Администратор'};
+const propStates={PUBLISHED:'Опубликовано',DRAFT:'Черновик',RESERVED:'Забронировано',SOLD:'Продано',ARCHIVED:'В архиве'};
+const appStates={NEW:'Новая',IN_REVIEW:'В работе',APPROVED:'Одобрена',REJECTED:'Отклонена'};
+function choices(labels,value){
+ return Object.entries(labels).map(([k,v])=>`<option value="${k}" ${value===k?'selected':''}>${v}</option>`).join('');
+}
+function requestDetails(a){
+ return `<details class="request-info"><summary>Подробнее</summary>
+ <b>Заявка №${esc(a.id)}</b> · ${new Date(a.created_at).toLocaleString('ru-RU')}<br>
+ ${esc(a.property_title||'Общий запрос')}<br>${esc(a.name)} · ${esc(a.phone)}<br>
+ Email — ${esc(a.email||'не указан')}<br>Удобное время — ${esc(a.preferred_time||'любое')}<br>
+ ${esc(a.message||'Без сообщения')}<br>${esc(appStates[a.status])}</details>`;
 }

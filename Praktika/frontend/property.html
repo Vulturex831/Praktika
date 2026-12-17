@@ -18,6 +18,19 @@
 <div class="property-back"><a href="javascript:history.back()">← Назад к каталогу</a></div>
 <section class="property-detail" id="propertyContent"><p class="sub">Загрузка информации об объекте...</p></section>
 </div></main>
+<dialog id="viewer"><img alt="Фотография объекта"><div><button class="outline" onclick="stepPhoto(-1)">←</button><span></span><button class="outline" onclick="stepPhoto(1)">→</button><button class="outline" onclick="this.closest('dialog').close()">Закрыть</button></div></dialog>
+<script>
+let photoIndex=0;
+function showPhoto(i){
+ const pics=document.querySelectorAll('.property-photo img'),dialog=document.getElementById('viewer');
+ photoIndex=(i+pics.length)%pics.length;
+ dialog.querySelector('img').src=pics[photoIndex].src;
+ dialog.querySelector('span').textContent=(photoIndex+1)+' / '+pics.length;
+ if(!dialog.open) dialog.showModal();
+}
+function stepPhoto(n){showPhoto(photoIndex+n)}
+document.getElementById('viewer').onkeydown=e=>{if(e.key==='ArrowRight')stepPhoto(1);if(e.key==='ArrowLeft')stepPhoto(-1)};
+</script>
 <footer class="footer"><div class="wrap footer-row"><div><div class="brand">MEKEN</div><div>Недвижимость с характером · Казахстан</div></div><div>© MEKEN · 2026</div></div></footer>
 <div class="toast" id="toast"></div>
 <script src="/assets/meken.js"></script>
@@ -86,7 +99,7 @@ async function loadProperty() {
   try {
     const result = await Meken.api(`/api/properties/${propertyId}`);
     const p = currentProperty = result.property;
-    const images = Array.isArray(p.images) && p.images.length ? p.images : ['https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85'];
+    const images = Array.isArray(p.images) && p.images.length ? p.images : ['/assets/demo/photo-1600607687939-ce8a6c25118c.jpg'];
     const dealNames = {buy:'Продажа',rent:'Долгосрочная аренда',daily:'Посуточная аренда'};
     const unit = p.deal_type === 'buy' ? '' : p.deal_type === 'daily' ? ' / сутки' : ' / месяц';
     const action = p.deal_type === 'buy' ? 'Оставить заявку на покупку' : p.deal_type === 'daily' ? 'Забронировать' : 'Оставить заявку на аренду';
@@ -94,7 +107,7 @@ async function loadProperty() {
       <div class="eyebrow">${dealNames[p.deal_type] || 'Недвижимость'} · Алматы</div>
       <h1 class="property-title">${safeText(p.title)}</h1>
       <div class="property-address">⌖ ${safeText(p.city)} · ${safeText(p.address)}</div>
-      <div class="property-gallery">${images.slice(0,4).map((src,i)=>`<div class="property-photo ${i===0?'main-photo':''}"><img src="${safeText(src)}" alt="${safeText(p.title)} — фото ${i+1}"></div>`).join('')}</div>
+      <div class="property-gallery">${images.map((src,i)=>`<button type="button" onclick="showPhoto(${i})" class="property-photo ${i===0?'main-photo':''}"><img src="${safeText(src)}" alt="${safeText(p.title)} — фото ${i+1}"></button>`).join('')}</div>
       <div class="property-columns">
         <section class="property-info">
           <div class="property-price">${money(p.price)}<small>${unit}</small></div>
