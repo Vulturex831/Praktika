@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 require('dotenv').config();
 
 const pool = new Pool({
@@ -12,7 +12,7 @@ const pool = new Pool({
   password: process.env.DB_PASSWORD || '',
   max: 10,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000
+  connectionTimeoutMillis: 5000,
 });
 
 async function runMigrations() {
@@ -24,14 +24,19 @@ async function runMigrations() {
   `);
 
   const migrationsDir = path.join(__dirname, 'migrations');
-  const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
+  // The shipped 008 migration still writes the original uppercase states.
+  // Keep the requested filename while applying it after 008 and before 009.
+  const migrations = fs
+    .readdirSync(migrationsDir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort((a, b) => {
+      const key = (f) => (f === '004_tz_full.sql' ? '008_zz_tz_full.sql' : f);
+      return key(a) < key(b) ? -1 : 1;
+    });
 
   for (const file of migrations) {
     const version = file.replace(/\.sql$/, '');
-    const applied = await pool.query(
-      'SELECT version FROM schema_migrations WHERE version = $1',
-      [version]
-    );
+    const applied = await pool.query('SELECT version FROM schema_migrations WHERE version = $1', [version]);
     if (applied.rows.length) continue;
 
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
@@ -60,35 +65,26 @@ async function ensureAdmin() {
     return;
   }
 
-  const { rows } = await pool.query(
-    'SELECT id, role FROM users WHERE email = $1',
-    [adminEmail]
-  );
+  const { rows } = await pool.query('SELECT id, role FROM users WHERE email = $1', [adminEmail]);
 
   if (!rows.length) {
     const hash = await bcrypt.hash(adminPass, 12);
     await pool.query(
       `INSERT INTO users (first_name, last_name, email, phone, password_hash, role, status)
-       VALUES ($1, $2, $3, $4, $5, 'ADMIN', 'ACTIVE')`,
+       VALUES ($1, $2, $3, $4, $5, 'admin', 'ACTIVE')`,
       [
         process.env.ADMIN_FIRST_NAME || 'Администратор',
         process.env.ADMIN_LAST_NAME || 'MEKEN',
         adminEmail,
         process.env.ADMIN_PHONE || '+77000000000',
-        hash
-      ]
+        hash,
+      ],
     );
     console.log(`[MEKEN] Создан администратор: ${adminEmail}`);
     return;
   }
 
-  if (rows[0].role !== 'ADMIN') {
-    await pool.query(
-      `UPDATE users SET role = 'ADMIN', status = 'ACTIVE' WHERE id = $1`,
-      [rows[0].id]
-    );
-    console.log(`[MEKEN] Пользователю ${adminEmail} назначена роль ADMIN`);
-  }
+  if (rows[0].role !== 'admin') throw Error('ADMIN_EMAIL уже занят обычным пользователем');
 }
 
 async function initDatabase() {

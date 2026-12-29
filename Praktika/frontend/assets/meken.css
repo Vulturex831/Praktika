@@ -201,3 +201,83 @@ button:active{transform:scale(.97)}
 #viewer div{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .property-gallery .property-photo{cursor:zoom-in;border:0;padding:0;background:#161515}
 [hidden]{display:none!important}
+
+/* Каталог, карточки, формы собственника и модерация */
+[hidden]{display:none!important}
+#market,#workspace{scroll-margin-top:20px;min-width:0}
+.card,.panel,.controls{border:1px solid rgba(255,255,255,.08);border-radius:12px;background:#191919}
+.card{min-width:0;transition:transform .22s,box-shadow .22s,border-color .22s}
+.card:hover{transform:translateY(-3px);border-color:#c5a36a66;box-shadow:0 10px 26px #c5a36a14}
+.card-price,.property-info .property-price{font:600 clamp(21px,2vw,26px)/1.35 system-ui;color:var(--gold);margin:8px 0}
+.card-title-link{font-size:18px;line-height:1.35}
+.card-title-link[href]:after{content:"";position:absolute;inset:0}
+.owner,.card-more{position:relative;z-index:2}
+.owner{margin-top:12px}
+.noimg{display:grid;place-items:center;height:100%;letter-spacing:6px;color:#c5a36a;background:linear-gradient(125deg,#272524,#141314)}
+.specs{gap:6px;font-size:12px}
+.specs span,.state{display:inline-flex;align-items:center;padding:6px 10px;background:#ffffff09;border-radius:20px;color:#dad6ce;font:12px/1.4 system-ui}
+.state{background:#7773}
+.state.published{color:#99d5b0;background:#32644a55}
+.state.pending{color:#efcf88;background:#89631944}
+.state.changes_requested{color:#ffae77;background:#99491944}
+.state.blocked{color:#f3aaaa;background:#87353555}
+.controls,.photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));align-items:end;gap:14px;padding:18px;margin:16px 0}
+.controls label,#adminCode{display:grid;gap:7px;color:#d5cec3;font-size:13px;min-width:0}
+.controls :is(input,select,textarea),#adminCode input,#workspace select,#upload{background:#111213;color:#eee7dd;border:1px solid #ffffff24;min-width:0;width:100%;height:46px;border-radius:11px;padding:10px 12px;font:14px system-ui;color-scheme:dark}
+.controls textarea{height:auto;resize:vertical}
+.controls [data-key=description]{grid-column:1/-1}
+.controls [type=checkbox]{width:25px;accent-color:var(--gold)}
+.controls :focus-visible,button:focus-visible{outline:2px solid var(--gold)}
+.controls button,.row button,#workspace button,#sections button,#market button,.property-info button{border-radius:11px;min-height:44px;font-size:13px;margin:0;letter-spacing:0;text-transform:none}
+.controls button,.row button{height:auto;width:auto}
+#market .fav,.cards .fav{height:44px;width:44px;font-size:21px;border-radius:50%}
+#found{margin:20px 0}
+#market .cards,#workspace .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:22px 0}
+.row,.owner{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.owner p{width:100%;margin:0;color:#edba8c}
+#workspace .panel,#verify{padding:20px;margin:16px 0;line-height:1.6;border-color:#ffffff14}
+#workspace h2,#verify h2{font:24px var(--serif);margin:16px 0}
+#workspace p,#verify p{font-size:14px;color:#cfc8bd;margin:12px 0}
+.card,.panel,.property-info,.property-title,.property-heading,.intro{overflow-wrap:anywhere}
+#workspace .outline{min-width:44px;padding:9px 12px}
+.photos{grid-template-columns:repeat(auto-fill,minmax(min(100%,214px),1fr));padding:0}
+.photos img,.thumb{width:100%;height:154px;object-fit:cover;border-radius:10px}
+.thumb{width:min(100%,140px);height:105px;margin:4px}
+.diff{display:grid;grid-template-columns:1fr 1fr 1fr;font-size:14px;margin:16px 0}
+.diff>*{border-bottom:1px solid #ffffff13;padding:10px;min-width:0;white-space:pre-wrap}
+.diff b,.diff>div:nth-child(3n){color:var(--gold)}
+#spotlight .gallery img{cursor:pointer}
+#spotlight .amenities{display:block}
+.toast{z-index:9999;max-width:94vw;font-size:14px}
+@media(max-width:980px){
+ #workspace .cards,#market .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nav{justify-content:flex-start}
+}
+@media(max-width:680px){
+ #workspace .cards,#market .cards,#profile .grid-2{grid-template-columns:minmax(0,1fr)}
+ .controls{padding:12px;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .controls label{font-size:12px}
+ .controls :is(input,select,textarea){font-size:16px;padding:8px}
+ #workspace .panel,#verify{padding:12px}
+ .diff{font-size:12px}.diff>*{padding:6px 3px}
+ .row button,.owner button{flex:1 1 120px}
+ .brandline,.head-actions,.header-auth-controls,.property-heading{flex-wrap:wrap;height:auto;gap:10px}
+ .nav a,.head-action{min-height:44px;display:flex;align-items:center}
+ .nav{height:48px}
+ .toast{width:90vw}
+ #market .tab,#sections .tab{flex:1 1 120px}
+}
+@media(max-width:380px){.controls{grid-template-columns:minmax(0,1fr)}}
+
+@media(max-width:760px){
+ header .wrap.brandline{height:auto;min-height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 0}
+ header .brandline #headerAuthControls{position:static;transform:none;max-width:100%;justify-content:center;flex-wrap:wrap}
+ header .brandline #headerAuthControls .head-action{min-height:42px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ header .brandline .brand{text-align:center}
+}
+.card-title-link:not([href]):after{display:none}
+#spotlight .gallery-main,#spotlight .gallery-side>div{background:#232222}
+#spotlight .gallery:has(.gallery-main img[hidden]){display:none}
+#workspace .controls button{width:auto;margin:0}
+.card .card-title-link:after{display:none}
+.card:has(.card-title-link[href]){cursor:pointer}
